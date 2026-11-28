@@ -1,0 +1,17 @@
+# Non-application & sensitive config/schema files excluded from Vercel deployment
+supabase-schema.sql
+supabase/
+env.example
+.env*
+scripts/
+scratch/
+threat-model/
+ACCFUTSAL2026/
+*.md
+*.ps1
+*.skill
+*.bak
+*security-review*
+.git/
+.gitignore
+.vscode/

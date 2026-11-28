@@ -1273,20 +1273,55 @@
       }
     }
 
-    // Upload Image to Supabase Storage Bucket
+    // Upload Image to Supabase Storage Bucket (strict MIME allowlist, size limit, & safe random filename)
     async uploadImage(file, prefix = "acc") {
       if (!(await this._requireAdminSession('Upload gambar'))) return null;
+      if (!file || typeof file !== 'object') {
+        this.lastError = 'File gambar tidak valid.';
+        return null;
+      }
+
+      const ALLOWED_MIMES = {
+        'image/jpeg': 'jpg',
+        'image/png': 'png',
+        'image/webp': 'webp'
+      };
+      const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+
+      const mime = String(file.type || '').toLowerCase();
+      const safeExt = ALLOWED_MIMES[mime];
+      if (!safeExt) {
+        const msg = '⚠️ Format gambar ditolak. Hanya JPG, PNG, atau WebP yang diizinkan.';
+        this.lastError = msg;
+        if (window.app && typeof window.app.showToast === 'function') window.app.showToast(msg);
+        return null;
+      }
+      if (typeof file.size !== 'number' || file.size <= 0 || file.size > MAX_BYTES) {
+        const msg = '⚠️ Ukuran gambar melebihi batas maksimal 5 MB.';
+        this.lastError = msg;
+        if (window.app && typeof window.app.showToast === 'function') window.app.showToast(msg);
+        return null;
+      }
+
       try {
-        const ext = (file.name && file.name.split('.').pop()) || 'jpg';
-        const cleanExt = ext.toLowerCase().replace(/[^a-z0-9]/g, '');
-        const fileName = `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${cleanExt || 'jpg'}`;
+        const cleanPrefix = String(prefix || 'acc').replace(/[^a-z0-9_-]/gi, '').slice(0, 20) || 'acc';
+        let randHex = '';
+        if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+          const bytes = new Uint8Array(8);
+          crypto.getRandomValues(bytes);
+          randHex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+        } else {
+          randHex = Math.random().toString(36).substring(2, 10);
+        }
+        const fileName = `${cleanPrefix}_${Date.now()}_${randHex}.${safeExt}`;
         const filePath = `uploads/${fileName}`;
 
         const { data, error } = await this.client.storage
           .from('tournament-assets')
           .upload(filePath, file, {
             cacheControl: '3600',
-            upsert: true
+            contentType: mime,
+            upsert: false
           });
 
         if (error) {

@@ -3092,30 +3092,147 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     app.showToast("File data turnamen berhasil di-download.");
   },
 
+  _safeParseUntrustedJson(rawText) {
+    const MAX_JSON_BYTES = 10 * 1024 * 1024; // 10 MB
+    if (typeof rawText !== "string" || !rawText.trim()) {
+      throw new Error("Konten JSON kosong.");
+    }
+    if (rawText.length > MAX_JSON_BYTES) {
+      throw new Error("Ukuran data melebihi batas 10 MB.");
+    }
+    if (/["'](?:__proto__|constructor|prototype)["']\s*:/.test(rawText)) {
+      throw new Error("Kunci berbahaya (__proto__/constructor/prototype) ditolak.");
+    }
+    const parsed = JSON.parse(rawText, (key, value) => {
+      if (key === "__proto__" || key === "constructor" || key === "prototype") {
+        throw new Error("Kunci JSON berbahaya ditolak: " + key);
+      }
+      return value;
+    });
+    const scanSafe = (node, depth = 0) => {
+      if (depth > 20) throw new Error("Struktur JSON terlalu dalam.");
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        for (let i = 0; i < node.length; i++) scanSafe(node[i], depth + 1);
+        return;
+      }
+      for (const k of Object.keys(node)) {
+        if (k === "__proto__" || k === "constructor" || k === "prototype") {
+          throw new Error("Kunci objek berbahaya ditolak: " + k);
+        }
+        scanSafe(node[k], depth + 1);
+      }
+    };
+    scanSafe(parsed);
+    return parsed;
+  },
+
+  _validateAndNormalizeTournamentImport(parsed) {
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new Error("Root data bukan objek JSON valid.");
+    }
+    if (!Array.isArray(parsed.teams) || !Array.isArray(parsed.matches) || !parsed.config || typeof parsed.config !== "object" || Array.isArray(parsed.config)) {
+      throw new Error("Struktur wajib (teams[], matches[], config{}) tidak lengkap atau bertipe salah.");
+    }
+    if (parsed.teams.length > 200 || parsed.matches.length > 500) {
+      throw new Error("Jumlah item melebihi batas wajar turnamen.");
+    }
+
+    const baseCfg = (app.store && app.store.data && app.store.data.config) ? { ...app.store.data.config } : {};
+    delete baseCfg.adminPin;
+    delete baseCfg.adminPinHash;
+    const rawCfg = parsed.config;
+    const strField = (val, fallback = "", maxLen = 2000) => (typeof val === "string" ? val.slice(0, maxLen) : fallback);
+    const cleanConfig = {
+      tournamentName: strField(rawCfg.tournamentName, baseCfg.tournamentName || "Al-Fayyadh Champions Cup 2026", 200),
+      subTitle: strField(rawCfg.subTitle, baseCfg.subTitle || "", 300),
+      edition: strField(rawCfg.edition, baseCfg.edition || "ACC 2026", 60),
+      venue: strField(rawCfg.venue, baseCfg.venue || "", 300),
+      dates: strField(rawCfg.dates, baseCfg.dates || "", 120),
+      runningAnnouncement: strField(rawCfg.runningAnnouncement, baseCfg.runningAnnouncement || "", 500),
+      contactCommittee: strField(rawCfg.contactCommittee, baseCfg.contactCommittee || "", 200),
+      heroBannerImage: _adminSafeImg(rawCfg.heroBannerImage || baseCfg.heroBannerImage || "assets/hero_banner.jpg", "assets/hero_banner.jpg"),
+      youtubeLiveUrl: typeof rawCfg.youtubeLiveUrl === "string" && /^https:\/\/(www\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com)\//i.test(rawCfg.youtubeLiveUrl.trim()) ? rawCfg.youtubeLiveUrl.trim() : "",
+      youtubeLiveTitle: strField(rawCfg.youtubeLiveTitle, "", 200),
+      rulesText: typeof rawCfg.rulesText === "string" ? rawCfg.rulesText.slice(0, 100000) : (baseCfg.rulesText || "")
+    };
+
+    const normTeams = parsed.teams.map((t, idx) => {
+      if (!t || typeof t !== "object" || Array.isArray(t) || typeof t.id !== "string" || !t.id.trim()) {
+        throw new Error(`Data tim pada indeks ${idx} tidak valid.`);
+      }
+      return (app.store && typeof app.store.normalizeTeam === "function")
+        ? app.store.normalizeTeam(t, idx)
+        : t;
+    }).filter(Boolean);
+
+    const normMatches = parsed.matches.map((m, idx) => {
+      if (!m || typeof m !== "object" || Array.isArray(m) || typeof m.id !== "string" || !m.id.trim()) {
+        throw new Error(`Data pertandingan pada indeks ${idx} tidak valid.`);
+      }
+      return (app.store && typeof app.store.normalizeMatch === "function")
+        ? app.store.normalizeMatch(m, normTeams)
+        : m;
+    }).filter(Boolean);
+
+    const currentHome = (app.store && app.store.data && app.store.data.homeData) ? app.store.data.homeData : { mvp: null, mvps: [], news: [], sponsors: { platinum: [], gold: [], media: [] } };
+    const cleanHomeData = {
+      mvp: (parsed.homeData && parsed.homeData.mvp && typeof parsed.homeData.mvp === "object" && !Array.isArray(parsed.homeData.mvp)) ? parsed.homeData.mvp : currentHome.mvp || null,
+      mvps: (parsed.homeData && Array.isArray(parsed.homeData.mvps)) ? parsed.homeData.mvps.slice(0, 50) : (currentHome.mvps || []),
+      news: (parsed.homeData && Array.isArray(parsed.homeData.news)) ? parsed.homeData.news.slice(0, 50) : (currentHome.news || []),
+      sponsors: (parsed.homeData && parsed.homeData.sponsors && typeof parsed.homeData.sponsors === "object" && !Array.isArray(parsed.homeData.sponsors))
+        ? {
+            platinum: Array.isArray(parsed.homeData.sponsors.platinum) ? parsed.homeData.sponsors.platinum.slice(0, 50) : [],
+            gold: Array.isArray(parsed.homeData.sponsors.gold) ? parsed.homeData.sponsors.gold.slice(0, 50) : [],
+            media: Array.isArray(parsed.homeData.sponsors.media) ? parsed.homeData.sponsors.media.slice(0, 50) : []
+          }
+        : (currentHome.sponsors || { platinum: [], gold: [], media: [] })
+    };
+
+    const cleanMoments = Array.isArray(parsed.moments)
+      ? parsed.moments.slice(0, 100).filter(m => m && typeof m === "object" && !Array.isArray(m) && m.id)
+      : (Array.isArray(app.store?.data?.moments) ? app.store.data.moments : []);
+
+    return {
+      config: cleanConfig,
+      teams: normTeams,
+      matches: normMatches,
+      moments: cleanMoments,
+      homeData: cleanHomeData
+    };
+  },
+
   importData(event) {
-    const file = event.target.files[0];
+    if (!this.isAuthenticated) {
+      app.showToast("🔒 Akses ditolak. Silakan login sebagai panitia terlebih dahulu!");
+      return;
+    }
+    const file = event && event.target && event.target.files ? event.target.files[0] : null;
     if (!file) return;
+
+    const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+    if (file.size > MAX_IMPORT_BYTES) {
+      alert("Ukuran file JSON melebihi batas maksimal 10 MB.");
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (e) => {
       try {
-        const parsed = JSON.parse(e.target.result);
-        if (parsed.teams && parsed.matches && parsed.config) {
-          app.store.data = parsed;
-          app.store.saveData();
-          app.store.syncKnockoutFromStandings();
-          app.renderHeader();
-          app.renderCurrentView();
-          if (app && typeof app.updateHeroLiveBadge === 'function') {
-            app.updateHeroLiveBadge();
-          }
-          app.showToast("Data turnamen berhasil di-import!");
-          document.getElementById("adminDashboardModal").classList.remove("active");
-        } else {
-          alert("Format file JSON tidak sesuai struktur data turnamen.");
+        const parsed = this._safeParseUntrustedJson(e.target.result);
+        const validated = this._validateAndNormalizeTournamentImport(parsed);
+        app.store.data = validated;
+        app.store.saveData();
+        app.store.syncKnockoutFromStandings();
+        app.renderHeader();
+        app.renderCurrentView();
+        if (app && typeof app.updateHeroLiveBadge === 'function') {
+          app.updateHeroLiveBadge();
         }
+        app.showToast("Data turnamen berhasil di-import dan divalidasi!");
+        document.getElementById("adminDashboardModal")?.classList.remove("active");
       } catch (err) {
-        alert("Gagal membaca file JSON!");
+        alert("Gagal mengimpor file JSON: " + (err && err.message ? err.message : "Format tidak valid."));
       }
     };
     reader.readAsText(file);
@@ -3224,6 +3341,10 @@ var admin = window.admin = Object.assign(window.admin || {}, {
   },
 
   applySyncCode() {
+    if (!this.isAuthenticated) {
+      app.showToast("🔒 Silakan login akun panitia terlebih dahulu!");
+      return;
+    }
     const input = document.getElementById("deviceSyncInputCode");
     if (!input || !input.value.trim()) {
       alert("Harap masukkan atau tempel kode data sinkronisasi terlebih dahulu!");
@@ -3233,48 +3354,63 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     let parsed = null;
 
     try {
-      parsed = JSON.parse(raw);
+      parsed = this._safeParseUntrustedJson(raw);
     } catch (e1) {
+      if (e1 && /berbahaya|batas/i.test(e1.message || "")) {
+        alert("Kode sinkronisasi ditolak: " + e1.message);
+        return;
+      }
       try {
+        let decoded = "";
         try {
-          parsed = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(raw), c => c.charCodeAt(0))));
+          decoded = new TextDecoder().decode(Uint8Array.from(atob(raw), c => c.charCodeAt(0)));
         } catch (_) {
-          parsed = JSON.parse(decodeURIComponent(encodeURIComponent(atob(raw))));
+          decoded = decodeURIComponent(encodeURIComponent(atob(raw)));
         }
+        parsed = this._safeParseUntrustedJson(decoded);
       } catch (e2) {
-        alert("Format kode tidak valid. Pastikan Anda menyalin seluruh teks kode tanpa terpotong.");
+        alert("Format kode tidak valid atau ditolak: " + (e2 && e2.message ? e2.message : "Pastikan kode lengkap."));
         return;
       }
     }
 
-    if (!parsed) {
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       alert("Data tidak dapat dibaca.");
       return;
     }
 
-    // Kasus 1: Full tournament data (teams & matches)
-    if (parsed.teams && parsed.matches) {
-      app.store.data = parsed;
-      app.store.saveData();
-      app.store.syncKnockoutFromStandings();
-      if (typeof app.renderHeader === 'function') app.renderHeader();
-      if (typeof app.renderCurrentView === 'function') app.renderCurrentView();
-      if (typeof app.renderTeams === 'function') app.renderTeams();
-      if (typeof app.renderStandings === 'function') app.renderStandings();
+    // Kasus 1: Full tournament data (teams, matches & config)
+    if (Array.isArray(parsed.teams) && Array.isArray(parsed.matches)) {
+      try {
+        const candidate = { ...parsed, config: parsed.config || app.store.data.config || {} };
+        app.store.data = this._validateAndNormalizeTournamentImport(candidate);
+        app.store.saveData();
+        app.store.syncKnockoutFromStandings();
+        if (typeof app.renderHeader === 'function') app.renderHeader();
+        if (typeof app.renderCurrentView === 'function') app.renderCurrentView();
+        if (typeof app.renderTeams === 'function') app.renderTeams();
+        if (typeof app.renderStandings === 'function') app.renderStandings();
 
-      const modal = document.getElementById("deviceSyncModal");
-      if (modal) modal.classList.remove("active");
-      app.showToast("🎉 Sinkronisasi Berhasil! Seluruh data dari HP telah masuk ke Laptop!");
+        const modal = document.getElementById("deviceSyncModal");
+        if (modal) modal.classList.remove("active");
+        app.showToast("🎉 Sinkronisasi Berhasil! Seluruh data tervalidasi.");
+      } catch (err) {
+        alert("Data sinkronisasi tidak valid: " + (err && err.message ? err.message : "Struktur ditolak."));
+      }
       return;
     }
 
-    // Kasus 2: Single Team object (misal editan SMP Alfayyadh)
-    if (parsed.id && parsed.name && app.store && app.store.data && app.store.data.teams) {
-      const idx = app.store.data.teams.findIndex(t => t.id === parsed.id || t.name.toLowerCase() === parsed.name.toLowerCase());
+    // Kasus 2: Single Team object
+    if (typeof parsed.id === "string" && typeof parsed.name === "string" && app.store && app.store.data && Array.isArray(app.store.data.teams)) {
+      const idx = app.store.data.teams.findIndex(t => t.id === parsed.id || (t.name && t.name.toLowerCase() === parsed.name.toLowerCase()));
+      const mergedRaw = idx !== -1 ? { ...app.store.data.teams[idx], ...parsed } : parsed;
+      const safeTeam = (app.store && typeof app.store.normalizeTeam === "function")
+        ? app.store.normalizeTeam(mergedRaw, idx !== -1 ? idx : app.store.data.teams.length)
+        : mergedRaw;
       if (idx !== -1) {
-        app.store.data.teams[idx] = { ...app.store.data.teams[idx], ...parsed };
+        app.store.data.teams[idx] = safeTeam;
       } else {
-        app.store.data.teams.push(parsed);
+        app.store.data.teams.push(safeTeam);
       }
       app.store.saveData();
       if (typeof app.renderTeams === 'function') app.renderTeams();
@@ -3282,7 +3418,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
       const modal = document.getElementById("deviceSyncModal");
       if (modal) modal.classList.remove("active");
-      app.showToast(`🎉 Berhasil sinkronisasi Tim ${parsed.name} ke Laptop!`);
+      app.showToast(`🎉 Berhasil sinkronisasi Tim ${safeTeam.name}!`);
       return;
     }
 
@@ -3300,7 +3436,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       app.showToast("✅ Berhasil! Semua data turnamen tersimpan di Supabase Cloud!");
     } else {
       if (res.isRls) {
-        alert("Pemberitahuan Supabase RLS:\nSupabase menolak pengunggahan karena proteksi Row-Level Security (RLS) masih aktif.\n\nSilakan jalankan script SQL yang ada di tab Supabase Cloud pada SQL Editor di dashboard Supabase Anda.");
+        alert("Pemberitahuan Supabase RLS (401/403):\nPastikan Anda sudah login dengan akun panitia resmi di Supabase Auth dan email Anda terdaftar di tabel public.admin_users.");
       } else {
         alert("Gagal unggah ke Supabase: " + (res.message || "Periksa koneksi"));
       }

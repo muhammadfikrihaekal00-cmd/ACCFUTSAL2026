@@ -47,7 +47,7 @@
       "destination": "/vendor/$2"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!supabase-schema\\.sql|env\\.example|supabase/|scripts/|\\.env|server\\.ps1|README\\.md).*)",
       "destination": "/"
     }
   ],
