@@ -198,19 +198,20 @@ CREATE POLICY "Admin Delete sponsors"
   USING (public.is_admin());
 
 -- 8. HARDEN STORAGE BUCKET 'tournament-assets'
--- Catatan untuk Pemilik: Atur batas ukuran file (mis. 5 MB) dan Allowed MIME Types
--- ('image/jpeg', 'image/png', 'image/webp') langsung di Dashboard Supabase -> Storage -> Bucket Settings.
+-- Catatan untuk Pemilik:
+-- - Bucket 'tournament-assets' sudah diset PUBLIC, sehingga URL gambar publik dari getPublicUrl()
+--   tetap bisa diakses langsung lewat HTTP GET tanpa policy SELECT di storage.objects.
+-- - Jangan membuat policy SELECT publik di storage.objects agar klien anon tidak bisa melakukan
+--   directory listing (.list()) atas seluruh isi bucket.
+-- - Atur batas ukuran file (5 MB) dan Allowed MIME Types ('image/jpeg', 'image/png', 'image/webp')
+--   langsung di Dashboard Supabase -> Storage -> Edit bucket.
 DROP POLICY IF EXISTS "Public Read tournament-assets" ON storage.objects;
+DROP POLICY IF EXISTS "Admin Read tournament-assets" ON storage.objects;
 DROP POLICY IF EXISTS "Admin Upload tournament-assets" ON storage.objects;
 DROP POLICY IF EXISTS "Admin Update tournament-assets" ON storage.objects;
 DROP POLICY IF EXISTS "Admin Delete tournament-assets" ON storage.objects;
 DROP POLICY IF EXISTS "App Upload tournament-assets" ON storage.objects;
 DROP POLICY IF EXISTS "App Update tournament-assets" ON storage.objects;
-
-CREATE POLICY "Public Read tournament-assets"
-  ON storage.objects FOR SELECT
-  TO anon, authenticated
-  USING (bucket_id = 'tournament-assets');
 
 CREATE POLICY "Admin Upload tournament-assets"
   ON storage.objects FOR INSERT

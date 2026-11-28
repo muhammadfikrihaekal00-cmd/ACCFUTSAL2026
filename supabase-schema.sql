@@ -231,17 +231,15 @@ INSERT INTO storage.buckets (id, name, public)
 VALUES ('tournament-assets', 'tournament-assets', true)
 ON CONFLICT (id) DO NOTHING;
 
+-- Bucket 'tournament-assets' bersifat PUBLIC sehingga URL publik gambar tetap dapat diakses
+-- tanpa policy SELECT di storage.objects (mencegah listing seluruh file bucket via API).
 DROP POLICY IF EXISTS "Public Read tournament-assets" ON storage.objects;
+DROP POLICY IF EXISTS "Admin Read tournament-assets" ON storage.objects;
 DROP POLICY IF EXISTS "Admin Upload tournament-assets" ON storage.objects;
 DROP POLICY IF EXISTS "Admin Update tournament-assets" ON storage.objects;
 DROP POLICY IF EXISTS "Admin Delete tournament-assets" ON storage.objects;
 DROP POLICY IF EXISTS "App Upload tournament-assets" ON storage.objects;
 DROP POLICY IF EXISTS "App Update tournament-assets" ON storage.objects;
-
-CREATE POLICY "Public Read tournament-assets"
-ON storage.objects FOR SELECT
-TO anon, authenticated
-USING (bucket_id = 'tournament-assets');
 
 CREATE POLICY "Admin Upload tournament-assets"
 ON storage.objects FOR INSERT
