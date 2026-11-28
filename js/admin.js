@@ -228,6 +228,15 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       this.currentUserEmail = res.user?.email || email;
       this._clearLegacyAdminStorage();
 
+      let adminRoleWarning = "";
+      if (typeof window.SupabaseService.checkIsAdmin === 'function') {
+        const admRes = await window.SupabaseService.checkIsAdmin();
+        if (admRes && admRes.checked && !admRes.isAdmin) {
+          adminRoleWarning = `⚠️ Akun "${this.currentUserEmail}" login, tetapi belum terdaftar di tabel public.admin_users Supabase sehingga perubahan TIDAK dapat disimpan ke database.`;
+          window.SupabaseService.lastError = adminRoleWarning;
+        }
+      }
+
       if (emailInput) emailInput.value = "";
       if (passInput) passInput.value = "";
 
@@ -237,7 +246,10 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       this.updateAdminUi();
 
       if (window.app && typeof app.showToast === "function") {
-        app.showToast("✅ Login Panitia Berhasil (Hak Akses Database Aktif)");
+        app.showToast(adminRoleWarning || "✅ Login Panitia Berhasil (Hak Akses Database Aktif)");
+      }
+      if (adminRoleWarning) {
+        alert(adminRoleWarning + "\n\nTambahkan email tersebut ke public.admin_users melalui SQL Editor Supabase.");
       }
 
       this.handlePendingAdminActions();
@@ -2100,10 +2112,11 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     app.store.saveData();
     app.store.syncKnockoutFromStandings();
 
-    // Silently synchronize to Supabase
-    if (window.SupabaseService) {
-      await window.SupabaseService.syncMatch(match);
-      if (isKnockout || match.stage === "group") {
+    // Silently synchronize to Supabase and verify persistence
+    let cloudSynced = false;
+    if (window.SupabaseService && typeof window.SupabaseService.syncMatch === "function") {
+      cloudSynced = await window.SupabaseService.syncMatch(match);
+      if (cloudSynced && (isKnockout || match.stage === "group")) {
         const downstreamIds = ['SF1_SMP', 'SF2_SMP', 'FINAL_SMP', '3RD_SMP', 'SF1_SD', 'SF2_SD', 'FINAL_SD', '3RD_SD', 'QF1_SMP', 'QF2_SMP', 'QF3_SMP', 'QF4_SMP', 'QF1_SD', 'QF2_SD', 'QF3_SD', 'QF4_SD'];
         for (const id of downstreamIds) {
           const dm = app.store.data.matches.find(m => m.id === id);
@@ -2116,7 +2129,11 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
     document.getElementById("quickScoreModal").classList.remove("active");
     document.body.classList.remove("modal-open");
-    app.showToast(status === 'finished' ? "🏁 Pertandingan selesai & hasil resmi disimpan!" : "💾 Skor pertandingan berhasil disimpan!");
+    this._reportCloudSyncToast(
+      cloudSynced,
+      status === 'finished' ? "🏁 Pertandingan selesai & hasil resmi disimpan!" : "💾 Skor pertandingan berhasil disimpan!",
+      "Skor pertandingan"
+    );
     app.renderCurrentView();
     if (app && typeof app.renderBracket === 'function') app.renderBracket();
     if (app && typeof app.renderMatches === 'function') app.renderMatches();
@@ -3035,6 +3052,16 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     }
   },
 
+  _reportCloudSyncToast(cloudSynced, successMsg, localFallbackLabel = "Perubahan") {
+    if (!window.app || typeof window.app.showToast !== "function") return;
+    if (cloudSynced) {
+      window.app.showToast(successMsg);
+      return;
+    }
+    const detail = (window.SupabaseService && window.SupabaseService.lastError) || "gagal menyinkronkan ke Supabase (cek login/izin admin_users)";
+    window.app.showToast(`⚠️ ${localFallbackLabel} tersimpan lokal, tapi BELUM masuk Cloud: ${detail}`);
+  },
+
   async saveSettings() {
     if (!this.isAuthenticated) {
       app.showToast("🔒 Akses ditolak. Anda belum login sebagai panitia!");
@@ -3054,29 +3081,37 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     }
     cfg.runningAnnouncement = savedAnn;
 
-    // Save MVP
+    // Update legacy single-MVP fields only when those inputs exist in DOM (avoid wiping multi-MVP spotlight)
     if (!app.store.data.homeData) app.store.data.homeData = { mvp: null, news: [], moments: [], sponsors: { platinum: [], gold: [], media: [] } };
-    const mvpNameVal = (document.getElementById("settingMvpName")?.value || "").trim();
-    if (mvpNameVal) {
-      if (!app.store.data.homeData.mvp) app.store.data.homeData.mvp = {};
-      const mvp = app.store.data.homeData.mvp;
-      mvp.name = mvpNameVal;
-      if (document.getElementById("settingMvpNumber")) mvp.number = parseInt(document.getElementById("settingMvpNumber").value, 10) || 10;
-      if (document.getElementById("settingMvpTeam")) mvp.team = document.getElementById("settingMvpTeam").value.trim();
-      if (document.getElementById("settingMvpPos")) mvp.position = document.getElementById("settingMvpPos").value.trim();
-      if (document.getElementById("settingMvpGoals")) mvp.goals = parseInt(document.getElementById("settingMvpGoals").value, 10) || 0;
-      if (document.getElementById("settingMvpQuote")) mvp.quote = document.getElementById("settingMvpQuote").value.trim();
-    } else {
-      app.store.data.homeData.mvp = null;
+    const mvpNameEl = document.getElementById("settingMvpName");
+    if (mvpNameEl) {
+      const mvpNameVal = (mvpNameEl.value || "").trim();
+      if (mvpNameVal) {
+        if (!app.store.data.homeData.mvp) app.store.data.homeData.mvp = {};
+        const mvp = app.store.data.homeData.mvp;
+        mvp.name = mvpNameVal;
+        if (document.getElementById("settingMvpNumber")) mvp.number = parseInt(document.getElementById("settingMvpNumber").value, 10) || 10;
+        if (document.getElementById("settingMvpTeam")) mvp.team = document.getElementById("settingMvpTeam").value.trim();
+        if (document.getElementById("settingMvpPos")) mvp.position = document.getElementById("settingMvpPos").value.trim();
+        if (document.getElementById("settingMvpGoals")) mvp.goals = parseInt(document.getElementById("settingMvpGoals").value, 10) || 0;
+        if (document.getElementById("settingMvpQuote")) mvp.quote = document.getElementById("settingMvpQuote").value.trim();
+      } else {
+        app.store.data.homeData.mvp = null;
+      }
     }
 
     app.store.saveData();
+    let cloudSynced = false;
     if (window.SupabaseService && typeof window.SupabaseService.syncConfig === "function") {
-      await window.SupabaseService.syncConfig(cfg);
+      cloudSynced = await window.SupabaseService.syncConfig(cfg);
     }
     app.renderHeader();
     if (app.currentTab === "home") app.renderHome();
-    app.showToast("☁️ Pengaturan turnamen berhasil disimpan ke Database Online!");
+    this._reportCloudSyncToast(
+      cloudSynced,
+      "☁️ Pengaturan turnamen berhasil disimpan ke Database Online!",
+      "Pengaturan turnamen"
+    );
     document.getElementById("adminDashboardModal").classList.remove("active");
   },
 
@@ -3544,7 +3579,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     if (preview) preview.style.backgroundImage = `url('${safePath.replace(/'/g, "\\'")}')`;
   },
 
-  saveHeroBanner() {
+  async saveHeroBanner() {
     if (!this.isAuthenticated) {
       app.showToast("🔒 Akses ditolak. Anda belum login sebagai panitia!");
       return;
@@ -3556,23 +3591,29 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     app.store.data.config.heroBannerImage = bannerVal;
     app.store.saveData();
 
-    if (window.SupabaseService && window.SupabaseService.updateTournamentConfig) {
-      window.SupabaseService.updateTournamentConfig(app.store.data.config);
+    let cloudSynced = false;
+    if (window.SupabaseService && typeof window.SupabaseService.syncConfig === "function") {
+      cloudSynced = await window.SupabaseService.syncConfig(app.store.data.config);
     }
 
     app.renderHeroBanner();
     document.getElementById("heroBannerModal").classList.remove("active");
-    app.showToast("🎉 Gambar banner berhasil disimpan & disinkronkan ke seluruh HP peserta!");
+    this._reportCloudSyncToast(
+      cloudSynced,
+      "🎉 Gambar banner berhasil disimpan & disinkronkan ke seluruh HP peserta!",
+      "Gambar banner"
+    );
   },
 
-  resetHeroBanner() {
+  async resetHeroBanner() {
     if (confirm("Reset gambar banner ke default GOR Futsal?")) {
       if (!app.store.data.config) app.store.data.config = {};
       app.store.data.config.heroBannerImage = "assets/hero_banner.jpg";
       app.store.saveData();
 
-      if (window.SupabaseService && window.SupabaseService.updateTournamentConfig) {
-        window.SupabaseService.updateTournamentConfig(app.store.data.config);
+      let cloudSynced = false;
+      if (window.SupabaseService && typeof window.SupabaseService.syncConfig === "function") {
+        cloudSynced = await window.SupabaseService.syncConfig(app.store.data.config);
       }
 
       const urlInput = document.getElementById("heroBannerUrlInput");
@@ -3583,7 +3624,11 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
       app.renderHeroBanner();
       document.getElementById("heroBannerModal").classList.remove("active");
-      app.showToast("Banner beranda dikembalikan ke default dan disinkronkan!");
+      this._reportCloudSyncToast(
+        cloudSynced,
+        "Banner beranda dikembalikan ke default dan disinkronkan!",
+        "Reset banner"
+      );
     }
   },
 
@@ -4489,6 +4534,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
     app.showToast("⏳ Menyimpan foto...");
 
+    let cloudSynced = true;
     for (let i = 0; i < this.mediaHubSelectedFiles.length; i++) {
       const item = this.mediaHubSelectedFiles[i];
       let photoUrl = item.dataUrl;
@@ -4497,6 +4543,9 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       if (window.SupabaseService && window.SupabaseService.isConfigured && window.SupabaseService.uploadImage) {
         const cloudUrl = await window.SupabaseService.uploadImage(item.file, type);
         if (cloudUrl) photoUrl = cloudUrl;
+        else cloudSynced = false;
+      } else {
+        cloudSynced = false;
       }
 
       if (type === "teamLogo" && teamId) {
@@ -4505,18 +4554,21 @@ var admin = window.admin = Object.assign(window.admin || {}, {
           team.logo = photoUrl;
           if (window.SupabaseService) {
             if (window.SupabaseService.syncTeamLogo) {
-              window.SupabaseService.syncTeamLogo(teamId, photoUrl).catch(() => { });
+              const okLogo = await window.SupabaseService.syncTeamLogo(teamId, photoUrl);
+              if (!okLogo) cloudSynced = false;
             }
             if (window.SupabaseService.syncTeam) {
-              window.SupabaseService.syncTeam(team).catch(() => { });
+              const okTeam = await window.SupabaseService.syncTeam(team);
+              if (!okTeam) cloudSynced = false;
             }
           }
         }
       } else if (type === "banner") {
         if (!app.store.data.config) app.store.data.config = {};
         app.store.data.config.heroBannerImage = photoUrl;
-        if (window.SupabaseService && window.SupabaseService.updateTournamentConfig) {
-          window.SupabaseService.updateTournamentConfig(app.store.data.config);
+        if (window.SupabaseService && typeof window.SupabaseService.syncConfig === "function") {
+          const okCfg = await window.SupabaseService.syncConfig(app.store.data.config);
+          if (!okCfg) cloudSynced = false;
         }
       } else if (type === "moment") {
         const newMoment = {
@@ -4536,7 +4588,8 @@ var admin = window.admin = Object.assign(window.admin || {}, {
           app.store.data.homeData.moments.unshift(newMoment);
         }
         if (window.SupabaseService && window.SupabaseService.syncMoment) {
-          window.SupabaseService.syncMoment(newMoment);
+          const okMoment = await window.SupabaseService.syncMoment(newMoment);
+          if (!okMoment) cloudSynced = false;
         }
       }
     }
@@ -4554,7 +4607,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     }
 
     document.getElementById("mediaHubModal")?.classList.remove("active");
-    app.showToast("🎉 Foto berhasil disimpan!");
+    this._reportCloudSyncToast(cloudSynced, "🎉 Foto berhasil disimpan ke Cloud!", "Foto media");
   },
 
   async deleteTeam() {
@@ -4737,15 +4790,20 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     this.resetSponsorForm();
 
     // Sinkronisasi ke Supabase Cloud (jika terhubung) agar HP & laptop sama-sama terupdate
+    let cloudSynced = false;
     if (window.SupabaseService && window.SupabaseService.isConfigured) {
       try {
-        await window.SupabaseService.syncSponsor(sponsorObj, tier);
+        cloudSynced = await window.SupabaseService.syncSponsor(sponsorObj, tier);
       } catch (err) {
         console.warn("Supabase syncSponsor notice:", err);
       }
     }
 
-    app.showToast(`✅ Sponsor "${name}" tersimpan! Silakan input sponsor berikutnya.`);
+    this._reportCloudSyncToast(
+      cloudSynced,
+      `✅ Sponsor "${name}" tersimpan ke Cloud! Silakan input sponsor berikutnya.`,
+      `Sponsor "${name}"`
+    );
 
     // Auto-focus ke input nama agar panitia bisa langsung mengetik sponsor selanjutnya tanpa jeda
     setTimeout(() => {
@@ -5077,15 +5135,23 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     app.store.saveData();
 
     // Push ke Supabase Cloud (Single row + Full list registry)
-    if (window.SupabaseService) {
-      await window.SupabaseService.syncMoment(momentObj);
-      await window.SupabaseService.syncMomentsList(app.store.data.moments);
+    let cloudSynced = false;
+    if (window.SupabaseService && typeof window.SupabaseService.syncMoment === "function") {
+      const okOne = await window.SupabaseService.syncMoment(momentObj);
+      const okList = typeof window.SupabaseService.syncMomentsList === "function"
+        ? await window.SupabaseService.syncMomentsList(app.store.data.moments)
+        : true;
+      cloudSynced = Boolean(okOne && okList);
     }
 
     app.renderMoments();
     this.renderMomentsList();
     this.resetMomentForm();
-    app.showToast(`✅ Momen "${title}" berhasil disimpan ke Beranda & Cloud!`);
+    this._reportCloudSyncToast(
+      cloudSynced,
+      `✅ Momen "${title}" berhasil disimpan ke Beranda & Cloud!`,
+      `Momen "${title}"`
+    );
   },
 
   editMoment(id) {
@@ -5505,14 +5571,19 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     app.store.saveData();
 
     // Push ke Supabase Cloud
+    let cloudSynced = false;
     if (window.SupabaseService && typeof window.SupabaseService.syncMvpList === "function") {
-      await window.SupabaseService.syncMvpList(mvps);
+      cloudSynced = await window.SupabaseService.syncMvpList(mvps);
     }
 
     this.closeEditMvpItemModal();
     this.renderManageMvpList();
     app.renderMvpSection();
-    app.showToast(`⭐ Bintang Lapangan ${name} berhasil disimpan ke Cloud!`);
+    this._reportCloudSyncToast(
+      cloudSynced,
+      `⭐ Bintang Lapangan ${name} berhasil disimpan ke Cloud!`,
+      `MVP ${name}`
+    );
   },
 
   async deleteMvpItem(mvpId) {
@@ -7027,6 +7098,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     if (typeof app.renderDisciplinary === "function") app.renderDisciplinary();
 
     // Push to Supabase Cloud granularly so other devices' edits aren't overwritten
+    let cloudSynced = true;
     if (window.SupabaseService && this.batchParsedTeams && this.batchParsedTeams.length > 0) {
       try {
         for (const bTeam of this.batchParsedTeams) {
@@ -7034,17 +7106,24 @@ var admin = window.admin = Object.assign(window.admin || {}, {
           const teamObj = targetId ? app.store.getTeam(targetId) : null;
           if (teamObj) {
             if (window.SupabaseService.syncTeam) {
-              await window.SupabaseService.syncTeam(teamObj);
+              const okT = await window.SupabaseService.syncTeam(teamObj);
+              if (!okT) cloudSynced = false;
             }
             if (teamObj.logo && window.SupabaseService.syncTeamLogo) {
-              await window.SupabaseService.syncTeamLogo(teamObj.id, teamObj.logo);
+              const okL = await window.SupabaseService.syncTeamLogo(teamObj.id, teamObj.logo);
+              if (!okL) cloudSynced = false;
             }
           }
         }
-        console.log(`☁️ Supabase Cloud: ${this.batchParsedTeams.length} tim batch berhasil tersinkron!`);
+        if (cloudSynced) {
+          console.log(`☁️ Supabase Cloud: ${this.batchParsedTeams.length} tim batch berhasil tersinkron!`);
+        }
       } catch (e) {
+        cloudSynced = false;
         console.warn("Supabase batch sync notice:", e);
       }
+    } else {
+      cloudSynced = false;
     }
 
     if (btnSave) {
@@ -7054,7 +7133,11 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
     this.clearBatchUploadDraft();
     this.closeBatchUploadModal(true);
-    app.showToast(`🎉 Sukses! ${updatedCount} tim diperbarui & ${newCount} tim baru ditambahkan. Otomatis tersinkron ke Cloud & semua HP!`);
+    this._reportCloudSyncToast(
+      cloudSynced,
+      `🎉 Sukses! ${updatedCount} tim diperbarui & ${newCount} tim baru ditambahkan. Otomatis tersinkron ke Cloud & semua HP!`,
+      `Batch ${updatedCount + newCount} tim`
+    );
   },
 
   // Handlers for Folder, Multi-Files, Zip & Text Paste selection

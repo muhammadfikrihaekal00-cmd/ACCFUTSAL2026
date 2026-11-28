@@ -233,6 +233,20 @@
       }
     }
 
+    async checkIsAdmin() {
+      if (!this.client) return { checked: false, isAdmin: false };
+      try {
+        const { data, error } = await this.client.rpc('is_admin');
+        if (error) {
+          console.warn('[Supabase Auth] is_admin() check notice:', error.message);
+          return { checked: false, isAdmin: false, error: error.message };
+        }
+        return { checked: true, isAdmin: data === true };
+      } catch (err) {
+        return { checked: false, isAdmin: false, error: err && err.message ? err.message : 'error' };
+      }
+    }
+
     _isAuthOrPermissionError(err) {
       if (!err) return false;
       const status = Number(err.status || err.statusCode || 0);
