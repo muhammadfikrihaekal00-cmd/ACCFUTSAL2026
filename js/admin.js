@@ -5649,7 +5649,9 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       if (typeof JSZip === "undefined") {
         pending++;
         const s1 = document.createElement("script");
-        s1.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
+        s1.src = "/vendor/jszip-3.10.1.min.js";
+        s1.integrity = "sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG";
+        s1.crossOrigin = "anonymous";
         s1.async = true;
         s1.onload = onLoadOne;
         s1.onerror = onLoadOne;
@@ -5659,7 +5661,9 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       if (typeof XLSX === "undefined") {
         pending++;
         const s2 = document.createElement("script");
-        s2.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+        s2.src = "/vendor/xlsx-0.20.3.full.min.js";
+        s2.integrity = "sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT";
+        s2.crossOrigin = "anonymous";
         s2.async = true;
         s2.onload = onLoadOne;
         s2.onerror = onLoadOne;
