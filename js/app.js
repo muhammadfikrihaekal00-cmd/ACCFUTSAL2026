@@ -557,7 +557,7 @@ class TournamentStore {
     const baseTeamsMap = new Map((Array.isArray(base.teams) ? base.teams : []).map(bt => [bt.id, bt]));
     data.teams.forEach(t => {
       if (t.official) t.official.phone = "";
-      t.official_phone = "";
+      if ("official_phone" in t) delete t.official_phone;
       t.phone = "";
       if (t.id && cachedLogos[t.id]) {
         t.logo = cachedLogos[t.id];
@@ -1731,8 +1731,8 @@ var app = window.app = Object.assign(window.app || {}, {
         t.official.phone = "";
         changed = true;
       }
-      if (t.official_phone) {
-        t.official_phone = "";
+      if ("official_phone" in t) {
+        delete t.official_phone;
         changed = true;
       }
       if (t.phone) {

@@ -58,7 +58,6 @@ CREATE TABLE IF NOT EXISTS public.teams (
   official_coach TEXT DEFAULT '',
   official_manager TEXT DEFAULT '',
   official_medic TEXT DEFAULT '',
-  official_phone TEXT DEFAULT '',
   official_jersey_home TEXT DEFAULT 'Hijau - Putih',
   official_jersey_away TEXT DEFAULT 'Hitam - Emas',
   coach_photo TEXT DEFAULT '',
@@ -72,6 +71,7 @@ CREATE TABLE IF NOT EXISTS public.teams (
 -- Idempotent column migrations for teams
 ALTER TABLE public.teams ADD COLUMN IF NOT EXISTS logo TEXT DEFAULT '';
 ALTER TABLE public.teams ADD COLUMN IF NOT EXISTS category TEXT DEFAULT 'SMP';
+ALTER TABLE public.teams DROP COLUMN IF EXISTS official_phone;
 
 -- 4. MATCHES & SCHEDULE TABLE
 CREATE TABLE IF NOT EXISTS public.matches (

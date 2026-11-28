@@ -31,7 +31,7 @@ WHERE schemaname IN ('public', 'storage')
   AND tablename IN ('admin_users', 'tournament_config', 'teams', 'matches', 'moments', 'sponsors', 'objects')
 ORDER BY schemaname, tablename, policyname;
 
--- 3. Pastikan admin_pin_hash sudah terhapus dan official_phone tidak tersentuh
+-- 3. Pastikan admin_pin_hash dan official_phone sudah terhapus (harus 0 baris setelah drop_official_phone)
 SELECT
   table_name,
   column_name,

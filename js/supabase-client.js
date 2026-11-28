@@ -910,7 +910,7 @@
           }
         }
 
-        // Kirim tepat 16 kolom resmi tabel public.teams di Postgres (zero HTTP 400 error!)
+        // Kirim tepat 15 kolom resmi tabel public.teams di Postgres (zero HTTP 400 error!)
         const payload = {
           id: team.id,
           name: team.name,
@@ -921,7 +921,6 @@
           official_coach: team.official ? (team.official.coach || '') : '',
           official_manager: team.official ? (team.official.manager || '') : '',
           official_medic: team.official ? (team.official.medic || '') : '',
-          official_phone: '',
           official_jersey_home: team.official ? (team.official.jerseyHome || '') : '',
           official_jersey_away: team.official ? (team.official.jerseyAway || '') : '',
           coach_photo: coachPhoto,
@@ -1044,7 +1043,6 @@
               official_coach: coach,
               official_manager: manager,
               official_medic: (t.official ? t.official.medic : '') || (rem ? rem.official_medic : ''),
-              official_phone: '',
               official_jersey_home: jerseyHome,
               official_jersey_away: jerseyAway,
               coach_photo: coachPhoto,
