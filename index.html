@@ -1437,7 +1437,8 @@
                 <input type="password" id="adminPasswordInput" class="form-input"
                   placeholder="Masukkan password akun panitia..." autocomplete="current-password"
                   style="font-size: 0.92rem; padding: 10px 42px 10px 12px;"
-                  onkeydown="if(event.key==='Enter'){ event.preventDefault(); (window.admin || admin).loginWithSupabase(); }" required>
+                  onkeydown="if(event.key==='Enter'){ event.preventDefault(); (window.admin || admin).loginWithSupabase(); }"
+                  required>
                 <button type="button"
                   onclick="event.preventDefault(); const p = document.getElementById('adminPasswordInput'); p.type = p.type === 'password' ? 'text' : 'password';"
                   style="position: absolute; right: 10px; background: none; border: none; cursor: pointer; font-size: 1.1rem; padding: 4px;"
@@ -3111,8 +3112,10 @@
               🛡️ Informasi Hak Akses Database (RLS):
             </div>
             <p style="font-size: 0.73rem; color: var(--text-muted); margin-bottom: 0; line-height: 1.4;">
-              Operasi tulis ke Supabase membutuhkan sesi login akun panitia resmi yang terdaftar di tabel admin database.
-              Jika muncul pesan sesi habis atau akses ditolak (401/403), silakan login ulang melalui modal Login Panitia.
+              Operasi tulis ke Supabase membutuhkan sesi login akun panitia resmi yang terdaftar di tabel admin
+              database.
+              Jika muncul pesan sesi habis atau akses ditolak (401/403), silakan login ulang melalui modal Login
+              Panitia.
             </p>
           </div>
         </div>
