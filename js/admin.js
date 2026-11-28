@@ -1,4 +1,16 @@
 // admin.js - Panitia Admin Control Panel
+const _adminEsc = (v) => (window.Security && typeof window.Security.sanitize === 'function')
+  ? window.Security.sanitize(v)
+  : String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const _adminSafeImg = (url, fb = '/assets/acc_logo.webp') => (window.Security && typeof window.Security.safeImageUrl === 'function')
+  ? window.Security.safeImageUrl(url, fb)
+  : (function (u) {
+      u = String(u || '').trim();
+      if (/^https:\/\//i.test(u)) return u;
+      if (/^\/?assets\/[a-z0-9_./-]+$/i.test(u) && !u.includes('..')) return u;
+      if (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(u)) return u;
+      return fb;
+    })(url);
 var admin = window.admin = Object.assign(window.admin || {}, {
   isAuthenticated: false,
   currentUserEmail: "",
@@ -243,7 +255,105 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     }
   },
 
+  _bindAdminDelegation() {
+    if (this._delegatedAdminBound) return;
+    this._delegatedAdminBound = true;
+
+    document.addEventListener("click", (e) => {
+      const el = e.target && e.target.closest ? e.target.closest("[data-admin-action]") : null;
+      if (!el) return;
+      const act = el.dataset.adminAction;
+      const idx = parseInt(el.dataset.idx || "0", 10);
+      const pidx = parseInt(el.dataset.pidx || "0", 10);
+      switch (act) {
+        case "remove-scorer":
+          this.removeScorer(idx);
+          break;
+        case "remove-card":
+          this.removeCard(idx);
+          break;
+        case "remove-penalty-scorer":
+          this.removePenaltyScorer(idx, el.dataset.prefix || "qs");
+          break;
+        case "edit-sponsor":
+          this.editSponsor(el.dataset.tier || "platinum", el.dataset.sponsorId || "");
+          break;
+        case "delete-sponsor":
+          this.deleteSponsor(el.dataset.tier || "platinum", el.dataset.sponsorId || "");
+          break;
+        case "edit-mvp":
+          this.openEditMvpItemModal(el.dataset.mvpId || "");
+          break;
+        case "delete-mvp":
+          this.deleteMvpItem(el.dataset.mvpId || "");
+          break;
+        case "edit-moment":
+          this.editMoment(el.dataset.momentId || "");
+          break;
+        case "delete-moment":
+          this.deleteMoment(el.dataset.momentId || "");
+          break;
+        case "trigger-single-photo":
+          this.triggerSinglePhotoUpload(idx, pidx);
+          break;
+        case "remove-batch-player":
+          this.removeBatchPlayer(idx, pidx);
+          break;
+        case "remove-batch-team":
+          this.removeBatchTeam(idx);
+          break;
+        case "trigger-coach-photo":
+          this.triggerCoachPhotoUpload(idx);
+          break;
+        case "trigger-manager-photo":
+          this.triggerManagerPhotoUpload(idx);
+          break;
+        case "add-batch-player":
+          this.addBatchPlayer(idx);
+          break;
+        case "open-paste-batch":
+          this.openPasteTextForTeam(idx);
+          break;
+        case "resume-draft":
+          this.resumeSavedDraft(el.dataset.draftType || "");
+          break;
+        case "discard-draft":
+          this.discardSavedDraft(el.dataset.draftType || "");
+          break;
+        default:
+          break;
+      }
+    });
+
+    document.addEventListener("change", (e) => {
+      const el = e.target && e.target.closest ? e.target.closest("[data-admin-change]") : null;
+      if (!el) return;
+      const ch = el.dataset.adminChange;
+      const idx = parseInt(el.dataset.idx || "0", 10);
+      const pidx = parseInt(el.dataset.pidx || "0", 10);
+      switch (ch) {
+        case "st5-check":
+          this.onStarting5CheckChange(el.dataset.side || "home");
+          break;
+        case "batch-player-field":
+          this.updateBatchPlayerField(idx, pidx, el.dataset.field || "name", el.value);
+          break;
+        case "batch-team-mapping":
+          this.updateBatchTeamMapping(idx, el.value);
+          break;
+        case "batch-team-field":
+          if (this.batchParsedTeams[idx] && el.dataset.field) {
+            this.batchParsedTeams[idx][el.dataset.field] = el.value;
+          }
+          break;
+        default:
+          break;
+      }
+    });
+  },
+
   bindAdminEvents() {
+    this._bindAdminDelegation();
     const btnOpenAdmin = document.getElementById("btnOpenAdmin");
     if (btnOpenAdmin) {
       btnOpenAdmin.addEventListener("click", () => {
@@ -1078,8 +1188,8 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       return `
         <div style="background: var(--bg-surface-elevated); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 10px; margin-bottom: 10px;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-            <strong style="font-size: 0.82rem; color: var(--text-main);">${teamTitle}</strong>
-            <span id="st5_badge_${side}" style="font-size: 0.7rem; font-weight: 800; color: ${onCourt.length === 5 ? '#10b981' : '#f59e0b'}; background: rgba(0,0,0,0.3); padding: 2px 8px; border-radius: 999px;">
+            <strong style="font-size: 0.82rem; color: var(--text-main);">${_adminEsc(teamTitle)}</strong>
+            <span id="st5_badge_${_adminEsc(side)}" style="font-size: 0.7rem; font-weight: 800; color: ${onCourt.length === 5 ? '#10b981' : '#f59e0b'}; background: rgba(0,0,0,0.3); padding: 2px 8px; border-radius: 999px;">
               ${onCourt.length} / 5 Terpilih
             </span>
           </div>
@@ -1089,11 +1199,11 @@ var admin = window.admin = Object.assign(window.admin || {}, {
         return `
                 <label style="display: flex; align-items: center; justify-content: space-between; background: rgba(255,255,255,0.03); padding: 6px 8px; border-radius: 6px; font-size: 0.78rem; cursor: pointer; border-left: 3px solid ${isChecked ? '#10b981' : '#64748b'};">
                   <div style="display: flex; align-items: center; gap: 8px;">
-                    <input type="checkbox" name="st5_${side}" value="${p.name}" ${isChecked ? 'checked' : ''} onchange="admin.onStarting5CheckChange('${side}')" style="cursor: pointer;">
-                    <span style="font-weight: 700; color: #94a3b8;">#${p.no || '-'}</span>
-                    <span style="color: var(--text-main); font-weight: 600;">${p.name}</span>
+                    <input type="checkbox" name="st5_${_adminEsc(side)}" value="${_adminEsc(p.name)}" ${isChecked ? 'checked' : ''} data-admin-change="st5-check" data-side="${_adminEsc(side)}" style="cursor: pointer;">
+                    <span style="font-weight: 700; color: #94a3b8;">#${_adminEsc(p.no || '-')}</span>
+                    <span style="color: var(--text-main); font-weight: 600;">${_adminEsc(p.name)}</span>
                   </div>
-                  <span style="font-size: 0.7rem; color: var(--text-muted);">${p.pos || 'Pemain'}</span>
+                  <span style="font-size: 0.7rem; color: var(--text-muted);">${_adminEsc(p.pos || 'Pemain')}</span>
                 </label>
               `;
       }).join("")}
@@ -1178,8 +1288,8 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
     teamSelect.innerHTML = `
       <option value="">-- Pilih Tim Pencetak Gol --</option>
-      ${home ? `<option value="${home.id}">${home.name}</option>` : ''}
-      ${away ? `<option value="${away.id}">${away.name}</option>` : ''}
+      ${home ? `<option value="${_adminEsc(home.id)}">${_adminEsc(home.name)}</option>` : ''}
+      ${away ? `<option value="${_adminEsc(away.id)}">${_adminEsc(away.name)}</option>` : ''}
     `;
 
     this.onGoalTeamChange();
@@ -1233,12 +1343,12 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       <optgroup label="⚡ OPSI GOL BUNUH DIRI (OWN GOAL)">
         <option value="Gol Bunuh Diri (GBD)">⚡ Gol Bunuh Diri / Own Goal (Umum)</option>
         ${oppTeam ? oppPlayers.map(p => `
-          <option value="${p.name} (GBD)">⚡ #${p.no || '-'} ${p.name} (Gol Bunuh Diri ${oppTeam.shortName || oppTeam.name})</option>
+          <option value="${_adminEsc(p.name)} (GBD)">⚡ #${_adminEsc(p.no || '-')} ${_adminEsc(p.name)} (Gol Bunuh Diri ${_adminEsc(oppTeam.shortName || oppTeam.name)})</option>
         `).join("") : ''}
       </optgroup>
-      <optgroup label="⚽ Pemain ${team?.name || 'Tim'}">
+      <optgroup label="⚽ Pemain ${_adminEsc(team?.name || 'Tim')}">
         ${players.length > 0 ? players.map(p => `
-          <option value="${p.name}">#${p.no || '-'} ${p.name} (${p.pos || 'Pemain'})</option>
+          <option value="${_adminEsc(p.name)}">#${_adminEsc(p.no || '-')} ${_adminEsc(p.name)} (${_adminEsc(p.pos || 'Pemain')})</option>
         `).join("") : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(n => `
           <option value="Pemain #${n}">#${n} Pemain #${n}</option>
         `).join("")}
@@ -1273,9 +1383,9 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       scorerSelect.innerHTML = `
         <option value="Gol Bunuh Diri (GBD)">⚡ Gol Bunuh Diri / Own Goal (Umum)</option>
         ${oppTeam ? `
-          <optgroup label="⚡ Pemain ${oppTeam.name} (Pelaku Bunuh Diri)">
+          <optgroup label="⚡ Pemain ${_adminEsc(oppTeam.name)} (Pelaku Bunuh Diri)">
             ${oppPlayers.map(p => `
-              <option value="${p.name} (GBD)">⚡ #${p.no || '-'} ${p.name} (${oppTeam.shortName || oppTeam.name})</option>
+              <option value="${_adminEsc(p.name)} (GBD)">⚡ #${_adminEsc(p.no || '-')} ${_adminEsc(p.name)} (${_adminEsc(oppTeam.shortName || oppTeam.name)})</option>
             `).join("")}
           </optgroup>
         ` : ''}
@@ -1384,8 +1494,8 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
     teamSelect.innerHTML = `
       <option value="">-- Pilih Tim Penerima Kartu --</option>
-      ${home ? `<option value="${home.id}">${home.name}</option>` : ''}
-      ${away ? `<option value="${away.id}">${away.name}</option>` : ''}
+      ${home ? `<option value="${_adminEsc(home.id)}">${_adminEsc(home.name)}</option>` : ''}
+      ${away ? `<option value="${_adminEsc(away.id)}">${_adminEsc(away.name)}</option>` : ''}
     `;
 
     this.onCardTeamChange();
@@ -1428,7 +1538,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     if (players.length > 0) {
       html += `<optgroup label="🏃 Skuad Pemain Tim">`;
       players.forEach(p => {
-        html += `<option value="${p.name}|Pemain">#${p.no || '-'} ${p.name} (${p.pos || 'Pemain'})</option>`;
+        html += `<option value="${_adminEsc(p.name)}|Pemain">#${_adminEsc(p.no || '-')} ${_adminEsc(p.name)} (${_adminEsc(p.pos || 'Pemain')})</option>`;
       });
       html += `</optgroup>`;
     } else {
@@ -1451,7 +1561,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     if (officials.length > 0) {
       html += `<optgroup label="👔 Staf / Ofisial Tim">`;
       officials.forEach(o => {
-        html += `<option value="${o.name}|${o.role}">${o.name} (${o.role})</option>`;
+        html += `<option value="${_adminEsc(o.name)}|${_adminEsc(o.role)}">${_adminEsc(o.name)} (${_adminEsc(o.role)})</option>`;
       });
       html += `</optgroup>`;
     }
@@ -1565,12 +1675,12 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
     outSelect.innerHTML = `<option value="">-- Pilih Pemain Keluar (5 di Lapangan) --</option>` + onCourt.map(name => {
       const p = team?.players.find(x => x.name === name);
-      return `<option value="${name}">#${p?.no || '-'} ${name} (${p?.pos || 'Pemain'})</option>`;
+      return `<option value="${_adminEsc(name)}">#${_adminEsc(p?.no || '-')} ${_adminEsc(name)} (${_adminEsc(p?.pos || 'Pemain')})</option>`;
     }).join("");
 
     inSelect.innerHTML = `<option value="">-- Pilih Pemain Masuk (Cadangan) --</option>` + bench.map(name => {
       const p = team?.players.find(x => x.name === name);
-      return `<option value="${name}">#${p?.no || '-'} ${name} (${p?.pos || 'Pemain'})</option>`;
+      return `<option value="${_adminEsc(name)}">#${_adminEsc(p?.no || '-')} ${_adminEsc(name)} (${_adminEsc(p?.pos || 'Pemain')})</option>`;
     }).join("");
   },
 
@@ -1800,22 +1910,22 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       const ogBadge = isOg ? ' <span style="background:rgba(239,68,68,0.25); color:#fca5a5; font-weight:800; font-size:0.65rem; padding:1px 5px; border-radius:3px; border:1px solid rgba(239,68,68,0.4);">OWN GOAL</span>' : '';
       return `
       <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.04); padding:5px 8px; border-radius:4px; font-size:0.75rem; border-left: 3px solid ${isOg ? '#ef4444' : '#f59e0b'};">
-        <span>${icon} <strong>${s.player}</strong> (${this.cleanMinuteDisplay(s.minute)})${ogBadge} - <span style="color:#fbbf24;">${app.store.getTeam(s.team)?.shortName || s.team}</span></span>
-        <button type="button" class="btn btn-outline btn-sm" onclick="admin.removeScorer(${idx})" style="padding:2px 6px; color:#ef4444; font-size:0.68rem;">Hapus</button>
+        <span>${icon} <strong>${_adminEsc(s.player)}</strong> (${_adminEsc(this.cleanMinuteDisplay(s.minute))})${ogBadge} - <span style="color:#fbbf24;">${_adminEsc(app.store.getTeam(s.team)?.shortName || s.team)}</span></span>
+        <button type="button" class="btn btn-outline btn-sm" data-admin-action="remove-scorer" data-idx="${idx}" style="padding:2px 6px; color:#ef4444; font-size:0.68rem;">Hapus</button>
       </div>
       `;
     }).join("");
 
     const cards = (match.cards || []).filter(c => c && !c._meta && c.player && c.player !== 'undefined' && c.player !== 'null' && (c.type === 'yellow' || c.type === 'red')).map((c, idx) => `
       <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.04); padding:5px 8px; border-radius:4px; font-size:0.75rem; border-left: 3px solid ${c.type === 'yellow' ? '#fbbf24' : '#ef4444'};">
-        <span><span class="${c.type === 'yellow' ? 'card-icon-y' : 'card-icon-r'}"></span> <strong>${c.player}</strong> (${this.cleanMinuteDisplay(c.minute)})${c.role && c.role !== 'Pemain' ? ` <span style="font-size:0.68rem; color:#94a3b8;">(${c.role})</span>` : ''} - <span style="color:#fbbf24;">${app.store.getTeam(c.team)?.shortName || c.team}</span></span>
-        <button type="button" class="btn btn-outline btn-sm" onclick="admin.removeCard(${idx})" style="padding:2px 6px; color:#ef4444; font-size:0.68rem;">Hapus</button>
+        <span><span class="${c.type === 'yellow' ? 'card-icon-y' : 'card-icon-r'}"></span> <strong>${_adminEsc(c.player)}</strong> (${_adminEsc(this.cleanMinuteDisplay(c.minute))})${c.role && c.role !== 'Pemain' ? ` <span style="font-size:0.68rem; color:#94a3b8;">(${_adminEsc(c.role)})</span>` : ''} - <span style="color:#fbbf24;">${_adminEsc(app.store.getTeam(c.team)?.shortName || c.team)}</span></span>
+        <button type="button" class="btn btn-outline btn-sm" data-admin-action="remove-card" data-idx="${idx}" style="padding:2px 6px; color:#ef4444; font-size:0.68rem;">Hapus</button>
       </div>
     `).join("");
 
     const foulSummary = (match.homeFouls > 0 || match.awayFouls > 0) ? `
       <div style="background:rgba(234,179,8,0.08); padding:5px 8px; border-radius:4px; font-size:0.72rem; color:#fbbf24; display:flex; justify-content:space-between; align-items:center;">
-        <span>⚠️ Akumulasi Pelanggaran: ${app.store.getTeam(match.homeId)?.shortName || 'Home'} (${match.homeFouls}) - (${match.awayFouls}) ${app.store.getTeam(match.awayId)?.shortName || 'Away'}</span>
+        <span>⚠️ Akumulasi Pelanggaran: ${_adminEsc(app.store.getTeam(match.homeId)?.shortName || 'Home')} (${Number(match.homeFouls) || 0}) - (${Number(match.awayFouls) || 0}) ${_adminEsc(app.store.getTeam(match.awayId)?.shortName || 'Away')}</span>
         <span>${(match.homeFouls >= 5 || match.awayFouls >= 5) ? '🚨 LIMIT 10m!' : 'Normal'}</span>
       </div>
     ` : '';
@@ -1825,8 +1935,8 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       const isScored = ps.scored !== false;
       return `
       <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(234,179,8,0.06); padding:5px 8px; border-radius:4px; font-size:0.75rem; border-left: 3px solid ${isScored ? '#10b981' : '#ef4444'};">
-        <span>${isScored ? '🎯' : '❌'} <strong>${ps.player}</strong> (Adu Penalti • ${isScored ? 'Gol' : 'Gagal'}) - <span style="color:#fbbf24;">${tName}</span></span>
-        <button type="button" class="btn btn-outline btn-sm" onclick="admin.removePenaltyScorer(${idx}, 'qs')" style="padding:2px 6px; color:#ef4444; font-size:0.68rem;">Hapus</button>
+        <span>${isScored ? '🎯' : '❌'} <strong>${_adminEsc(ps.player)}</strong> (Adu Penalti • ${isScored ? 'Gol' : 'Gagal'}) - <span style="color:#fbbf24;">${_adminEsc(tName)}</span></span>
+        <button type="button" class="btn btn-outline btn-sm" data-admin-action="remove-penalty-scorer" data-idx="${idx}" data-prefix="qs" style="padding:2px 6px; color:#ef4444; font-size:0.68rem;">Hapus</button>
       </div>
       `;
     }).join("");
@@ -2238,8 +2348,8 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       const prevTeam = teamSel.value;
       teamSel.innerHTML = `
         <option value="">-- Pilih Tim --</option>
-        ${home ? `<option value="${home.id}">${home.shortName || home.name}</option>` : ""}
-        ${away ? `<option value="${away.id}">${away.shortName || away.name}</option>` : ""}
+        ${home ? `<option value="${_adminEsc(home.id)}">${_adminEsc(home.shortName || home.name)}</option>` : ""}
+        ${away ? `<option value="${_adminEsc(away.id)}">${_adminEsc(away.shortName || away.name)}</option>` : ""}
       `;
       teamSel.value = (prevTeam === home?.id || prevTeam === away?.id) ? prevTeam : (home?.id || away?.id || "");
     }
@@ -2257,8 +2367,8 @@ var admin = window.admin = Object.assign(window.admin || {}, {
           const isScored = ps.scored !== false;
           return `
             <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.05); padding:4px 8px; border-radius:5px; font-size:0.74rem; border-left:3px solid ${isScored ? '#10b981' : '#ef4444'};">
-              <span>${isScored ? '⚽' : '❌'} <strong>${ps.player}</strong> <span style="color:#fbbf24;">(${tName})</span></span>
-              <button type="button" class="btn btn-outline btn-sm" onclick="admin.removePenaltyScorer(${idx}, '${prefix}')" style="padding:1px 6px; font-size:0.68rem; color:#ef4444;">Hapus</button>
+              <span>${isScored ? '⚽' : '❌'} <strong>${_adminEsc(ps.player)}</strong> <span style="color:#fbbf24;">(${_adminEsc(tName)})</span></span>
+              <button type="button" class="btn btn-outline btn-sm" data-admin-action="remove-penalty-scorer" data-idx="${idx}" data-prefix="${_adminEsc(prefix)}" style="padding:1px 6px; font-size:0.68rem; color:#ef4444;">Hapus</button>
             </div>
           `;
         }).join("");
@@ -2412,8 +2522,8 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     if (winnerSel) {
       const prevVal = preferredWinnerId !== null ? preferredWinnerId : winnerSel.value;
       let opts = `<option value="">-- Otomatis / Pilih Pemenang Adu Penalti --</option>`;
-      if (homeId) opts += `<option value="${homeId}">${hName}</option>`;
-      if (awayId) opts += `<option value="${awayId}">${aName}</option>`;
+      if (homeId) opts += `<option value="${_adminEsc(homeId)}">${_adminEsc(hName)}</option>`;
+      if (awayId) opts += `<option value="${_adminEsc(awayId)}">${_adminEsc(aName)}</option>`;
       winnerSel.innerHTML = opts;
       winnerSel.value = (prevVal === homeId || prevVal === awayId) ? prevVal : "";
     }
@@ -2473,22 +2583,22 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     let teamOptions = `<option value="">${defaultOptionText}</option>`;
 
     if (isGroup && inGroupTeams.length > 0) {
-      teamOptions += `<optgroup label="Tim Grup ${groupVal} (${inGroupTeams.length} Tim)">`;
+      teamOptions += `<optgroup label="Tim Grup ${_adminEsc(groupVal)} (${inGroupTeams.length} Tim)">`;
       inGroupTeams.forEach(t => {
-        teamOptions += `<option value="${t.id}">${t.name} (Grup ${t.group})</option>`;
+        teamOptions += `<option value="${_adminEsc(t.id)}">${_adminEsc(t.name)} (Grup ${_adminEsc(t.group)})</option>`;
       });
       teamOptions += `</optgroup>`;
       if (otherTeams.length > 0) {
-        teamOptions += `<optgroup label="Tim Grup Lain (${cat})">`;
+        teamOptions += `<optgroup label="Tim Grup Lain (${_adminEsc(cat)})">`;
         otherTeams.forEach(t => {
-          teamOptions += `<option value="${t.id}">${t.name} (Grup ${t.group})</option>`;
+          teamOptions += `<option value="${_adminEsc(t.id)}">${_adminEsc(t.name)} (Grup ${_adminEsc(t.group)})</option>`;
         });
         teamOptions += `</optgroup>`;
       }
     } else {
-      teamOptions += `<optgroup label="Semua Tim ${cat} (${teams.length} Tim)">`;
+      teamOptions += `<optgroup label="Semua Tim ${_adminEsc(cat)} (${teams.length} Tim)">`;
       teams.forEach(t => {
-        teamOptions += `<option value="${t.id}">${t.name} (Grup ${t.group})</option>`;
+        teamOptions += `<option value="${_adminEsc(t.id)}">${_adminEsc(t.name)} (Grup ${_adminEsc(t.group)})</option>`;
       });
       teamOptions += `</optgroup>`;
     }
@@ -3230,12 +3340,12 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       this.openLoginModal();
       return;
     }
-    const currentBanner = (app.store.data.config && app.store.data.config.heroBannerImage) || "assets/hero_banner.jpg";
+    const currentBanner = _adminSafeImg(app.store.data.config && app.store.data.config.heroBannerImage, "assets/hero_banner.jpg");
     const urlInput = document.getElementById("heroBannerUrlInput");
     if (urlInput) urlInput.value = currentBanner;
 
     const preview = document.getElementById("bannerPreviewBox");
-    if (preview) preview.style.backgroundImage = `url('${currentBanner}')`;
+    if (preview) preview.style.backgroundImage = `url('${currentBanner.replace(/'/g, "\\'")}')`;
 
     const fileInput = document.getElementById("heroBannerFileInput");
     if (fileInput) fileInput.value = "";
@@ -3284,16 +3394,18 @@ var admin = window.admin = Object.assign(window.admin || {}, {
   handleBannerUrlInput(val) {
     const preview = document.getElementById("bannerPreviewBox");
     if (preview && val) {
-      preview.style.backgroundImage = `url('${val}')`;
+      const safeVal = _adminSafeImg(val, "assets/hero_banner.jpg");
+      preview.style.backgroundImage = `url('${safeVal.replace(/'/g, "\\'")}')`;
     }
   },
 
   setPresetBanner(path) {
+    const safePath = _adminSafeImg(path, "assets/hero_banner.jpg");
     const urlInput = document.getElementById("heroBannerUrlInput");
-    if (urlInput) urlInput.value = path;
+    if (urlInput) urlInput.value = safePath;
 
     const preview = document.getElementById("bannerPreviewBox");
-    if (preview) preview.style.backgroundImage = `url('${path}')`;
+    if (preview) preview.style.backgroundImage = `url('${safePath.replace(/'/g, "\\'")}')`;
   },
 
   saveHeroBanner() {
@@ -3361,16 +3473,16 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     if (smpTeams.length > 0) {
       html += `<optgroup label="🏆 KATEGORI SMP">`;
       smpTeams.forEach(t => {
-        const grp = t.group && t.group !== '-' ? ` • Grup ${t.group}` : ' • Belum Diundi';
-        html += `<option value="${t.id}">${t.id} - ${t.name}${grp}</option>`;
+        const grp = t.group && t.group !== '-' ? ` • Grup ${_adminEsc(t.group)}` : ' • Belum Diundi';
+        html += `<option value="${_adminEsc(t.id)}">${_adminEsc(t.id)} - ${_adminEsc(t.name)}${grp}</option>`;
       });
       html += `</optgroup>`;
     }
     if (sdTeams.length > 0) {
       html += `<optgroup label="⚽ KATEGORI SD">`;
       sdTeams.forEach(t => {
-        const grp = t.group && t.group !== '-' ? ` • Grup ${t.group}` : ' • Belum Diundi';
-        html += `<option value="${t.id}">${t.id} - ${t.name}${grp}</option>`;
+        const grp = t.group && t.group !== '-' ? ` • Grup ${_adminEsc(t.group)}` : ' • Belum Diundi';
+        html += `<option value="${_adminEsc(t.id)}">${_adminEsc(t.id)} - ${_adminEsc(t.name)}${grp}</option>`;
       });
       html += `</optgroup>`;
     }
@@ -3679,22 +3791,24 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
   createPlayerRowHtml(p = {}) {
     const pos = p.pos || "Flank";
-    const photo = p.photo || "";
+    const rawPhoto = p.photo || "";
+    const previewPhoto = _adminSafeImg(rawPhoto, "assets/mvp_player.jpg");
+    const safeStoredPhoto = rawPhoto ? _adminSafeImg(rawPhoto, "") : "";
     const pNo = (p.no !== undefined && p.no !== null) ? p.no : "";
-    const pName = (p.name || "").replace(/"/g, '&quot;');
+    const pName = _adminEsc(p.name || "");
     const pGoals = parseInt(p.goals, 10) || 0;
     const pYc = parseInt(p.yc, 10) || 0;
     const pRc = parseInt(p.rc, 10) || 0;
     return `
       <tr class="player-input-row">
         <td>
-          <input type="number" class="form-input player-no-input" value="${pNo}" placeholder="No" style="padding: 4px; font-weight:700; width: 45px;">
+          <input type="number" class="form-input player-no-input" value="${_adminEsc(pNo)}" placeholder="No" style="padding: 4px; font-weight:700; width: 45px;">
         </td>
         <td style="text-align: center;">
           <label class="player-photo-label-btn" title="Klik untuk upload foto pemain" style="cursor: pointer; display: inline-block; position: relative;">
-            <img src="${photo || 'assets/mvp_player.jpg'}" class="player-row-photo-preview" style="width: 30px; height: 30px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--border-color); display: block;" onerror="this.onerror=null; this.src='assets/mvp_player.jpg'">
+            <img src="${_adminEsc(previewPhoto)}" class="player-row-photo-preview" style="width: 30px; height: 30px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--border-color); display: block;" onerror="this.onerror=null; this.src='assets/mvp_player.jpg'">
             <input type="file" accept="image/*" style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;" onchange="admin.handlePlayerPhotoUpload(event, this)">
-            <input type="hidden" class="player-photo-input" value="${photo}">
+            <input type="hidden" class="player-photo-input" value="${_adminEsc(safeStoredPhoto)}">
           </label>
         </td>
         <td>
@@ -4173,7 +4287,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     if (!select) return;
     const teams = app.store.data.teams || [];
     select.innerHTML = teams.map(t => `
-      <option value="${t.id}">[${t.category || 'SMP'}] ${t.name}</option>
+      <option value="${_adminEsc(t.id)}">[${_adminEsc(t.category || 'SMP')}] ${_adminEsc(t.name)}</option>
     `).join("");
   },
 
@@ -4215,8 +4329,8 @@ var admin = window.admin = Object.assign(window.admin || {}, {
           const card = document.createElement("div");
           card.className = "media-preview-card";
           card.innerHTML = `
-            <img src="${dataUrl}" alt="${file.name}">
-            <div class="file-name" title="${file.name}">${file.name}</div>
+            <img src="${_adminEsc(_adminSafeImg(dataUrl, 'assets/acc_logo.webp'))}" alt="${_adminEsc(file.name)}">
+            <div class="file-name" title="${_adminEsc(file.name)}">${_adminEsc(file.name)}</div>
           `;
           previewGrid.appendChild(card);
         }
@@ -4613,19 +4727,20 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       html += `<div style="font-size: 0.72rem; color: var(--text-muted); padding: 4px; margin-bottom: 8px;">Belum ada Sponsor Utama di baris atas.</div>`;
     } else {
       primaryItems.forEach(s => {
-        const idVal = s.id || s.name;
+        const idVal = _adminEsc(s.id || s.name || '');
+        const sImgSafe = s.image ? _adminSafeImg(s.image, '') : '';
         html += `
           <div style="display: flex; align-items: center; justify-content: space-between; background: var(--bg-surface-elevated); padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); margin-bottom: 6px;">
             <div style="display: flex; align-items: center; gap: 10px;">
-              ${s.image ? `<img src="${s.image}" style="max-height: 28px; max-width: 50px; object-fit: contain; background: #fff; padding: 2px; border-radius: 4px;">` : `<span style="font-size: 1.2rem;">${s.icon || '🏦'}</span>`}
+              ${sImgSafe ? `<img src="${_adminEsc(sImgSafe)}" style="max-height: 28px; max-width: 50px; object-fit: contain; background: #fff; padding: 2px; border-radius: 4px;">` : `<span style="font-size: 1.2rem;">${_adminEsc(s.icon || '🏦')}</span>`}
               <div>
-                <strong style="font-size: 0.85rem; color: var(--text-main);">${s.name}</strong>
-                ${s.role || s.type ? `<div style="font-size: 0.72rem; color: var(--text-muted);">${s.role || s.type}</div>` : ''}
+                <strong style="font-size: 0.85rem; color: var(--text-main);">${_adminEsc(s.name)}</strong>
+                ${s.role || s.type ? `<div style="font-size: 0.72rem; color: var(--text-muted);">${_adminEsc(s.role || s.type)}</div>` : ''}
               </div>
             </div>
             <div style="display: flex; gap: 6px;">
-              <button type="button" class="btn btn-outline btn-sm" onclick="admin.editSponsor('platinum', '${idVal}')" style="font-size: 0.7rem; padding: 2px 8px;">Edit</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="admin.deleteSponsor('platinum', '${idVal}')" style="color: #ef4444; font-size: 0.7rem; padding: 2px 8px;">Hapus</button>
+              <button type="button" class="btn btn-outline btn-sm" data-admin-action="edit-sponsor" data-tier="platinum" data-sponsor-id="${idVal}" style="font-size: 0.7rem; padding: 2px 8px;">Edit</button>
+              <button type="button" class="btn btn-outline btn-sm" data-admin-action="delete-sponsor" data-tier="platinum" data-sponsor-id="${idVal}" style="color: #ef4444; font-size: 0.7rem; padding: 2px 8px;">Hapus</button>
             </div>
           </div>
         `;
@@ -4644,20 +4759,21 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       html += `<div style="font-size: 0.72rem; color: var(--text-muted); padding: 4px;">Belum ada Sponsor Kedua di dua baris bawah.</div>`;
     } else {
       secondaryItems.forEach(s => {
-        const idVal = s.id || s.name;
+        const idVal = _adminEsc(s.id || s.name || '');
         const tierKey = (sponsors.gold && sponsors.gold.some(g => (g.id && g.id === s.id) || g.name === s.name)) ? 'gold' : 'media';
+        const sImgSafe = s.image ? _adminSafeImg(s.image, '') : '';
         html += `
           <div style="display: flex; align-items: center; justify-content: space-between; background: var(--bg-surface-elevated); padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); margin-bottom: 6px;">
             <div style="display: flex; align-items: center; gap: 10px;">
-              ${s.image ? `<img src="${s.image}" style="max-height: 24px; max-width: 44px; object-fit: contain; background: #fff; padding: 2px; border-radius: 4px;">` : `<span style="font-size: 1.1rem;">${s.icon || '⚽'}</span>`}
+              ${sImgSafe ? `<img src="${_adminEsc(sImgSafe)}" style="max-height: 24px; max-width: 44px; object-fit: contain; background: #fff; padding: 2px; border-radius: 4px;">` : `<span style="font-size: 1.1rem;">${_adminEsc(s.icon || '⚽')}</span>`}
               <div>
-                <strong style="font-size: 0.85rem; color: var(--text-main);">${s.name}</strong>
-                ${s.role || s.type ? `<div style="font-size: 0.72rem; color: var(--text-muted);">${s.role || s.type}</div>` : ''}
+                <strong style="font-size: 0.85rem; color: var(--text-main);">${_adminEsc(s.name)}</strong>
+                ${s.role || s.type ? `<div style="font-size: 0.72rem; color: var(--text-muted);">${_adminEsc(s.role || s.type)}</div>` : ''}
               </div>
             </div>
             <div style="display: flex; gap: 6px;">
-              <button type="button" class="btn btn-outline btn-sm" onclick="admin.editSponsor('${tierKey}', '${idVal}')" style="font-size: 0.7rem; padding: 2px 8px;">Edit</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="admin.deleteSponsor('${tierKey}', '${idVal}')" style="color: #ef4444; font-size: 0.7rem; padding: 2px 8px;">Hapus</button>
+              <button type="button" class="btn btn-outline btn-sm" data-admin-action="edit-sponsor" data-tier="${_adminEsc(tierKey)}" data-sponsor-id="${idVal}" style="font-size: 0.7rem; padding: 2px 8px;">Edit</button>
+              <button type="button" class="btn btn-outline btn-sm" data-admin-action="delete-sponsor" data-tier="${_adminEsc(tierKey)}" data-sponsor-id="${idVal}" style="color: #ef4444; font-size: 0.7rem; padding: 2px 8px;">Hapus</button>
             </div>
           </div>
         `;
@@ -4969,21 +5085,21 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     }
 
     container.innerHTML = mvps.map((m, idx) => {
-      const pName = m.name || "Bintang Lapangan";
-      const pNum = m.number ? `(#${m.number})` : "";
-      const pTeam = m.team || "-";
-      const pCat = m.category ? `[${m.category}] ` : "";
-      const pPos = m.pos || m.position ? `• ${m.pos || m.position}` : "";
-      const pBadge = m.badge || "MVP MATCHDAY";
-      const pPhoto = m.photo || "/assets/acc_logo.webp";
+      const pName = _adminEsc(m.name || "Bintang Lapangan");
+      const pNum = m.number ? `(#${_adminEsc(m.number)})` : "";
+      const pTeam = _adminEsc(m.team || "-");
+      const pCat = m.category ? `[${_adminEsc(m.category)}] ` : "";
+      const pPos = m.pos || m.position ? `• ${_adminEsc(m.pos || m.position)}` : "";
+      const pBadge = _adminEsc(m.badge || "MVP MATCHDAY");
+      const pPhoto = _adminSafeImg(m.photo, "/assets/acc_logo.webp");
       const pGoals = parseInt(m.goals, 10) || 0;
-      const mId = m.id || String(idx);
+      const mId = _adminEsc(m.id || String(idx));
 
       return `
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: var(--radius-md); padding: 10px 14px; flex-wrap: wrap;">
           <div style="display: flex; align-items: center; gap: 12px; min-width: 220px; flex: 1;">
             <div style="width: 48px; height: 58px; border-radius: 6px; border: 1.5px solid var(--accent-gold); overflow: hidden; background: #000; flex-shrink: 0;">
-              <img src="${pPhoto}" alt="${pName}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.onerror=null;this.src='/assets/acc_logo.webp'">
+              <img src="${_adminEsc(pPhoto)}" alt="${pName}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.onerror=null;this.src='/assets/acc_logo.webp'">
             </div>
             <div>
               <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 2px;">
@@ -4995,10 +5111,10 @@ var admin = window.admin = Object.assign(window.admin || {}, {
             </div>
           </div>
           <div style="display: flex; align-items: center; gap: 8px;">
-            <button type="button" class="btn btn-outline btn-sm" onclick="admin.openEditMvpItemModal('${mId}')" style="font-size: 0.74rem; padding: 4px 10px;">
+            <button type="button" class="btn btn-outline btn-sm" data-admin-action="edit-mvp" data-mvp-id="${mId}" style="font-size: 0.74rem; padding: 4px 10px;">
               ✏️ Edit
             </button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="admin.deleteMvpItem('${mId}')" style="font-size: 0.74rem; padding: 4px 10px; color: #ef4444; border-color: rgba(239, 68, 68, 0.4);">
+            <button type="button" class="btn btn-outline btn-sm" data-admin-action="delete-mvp" data-mvp-id="${mId}" style="font-size: 0.74rem; padding: 4px 10px; color: #ef4444; border-color: rgba(239, 68, 68, 0.4);">
               🗑️ Hapus
             </button>
           </div>
@@ -5018,7 +5134,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     if (teamSelect) {
       const teams = (app.store.data && Array.isArray(app.store.data.teams)) ? app.store.data.teams : [];
       teamSelect.innerHTML = `<option value="">-- Pilih Tim (Opsional) --</option>` +
-        teams.map(t => `<option value="${t.id}" data-cat="${t.category || 'SMP'}">${t.name} (${t.category || 'SMP'})</option>`).join("");
+        teams.map(t => `<option value="${_adminEsc(t.id)}" data-cat="${_adminEsc(t.category || 'SMP')}">${_adminEsc(t.name)} (${_adminEsc(t.category || 'SMP')})</option>`).join("");
     }
 
     const playerSelect = document.getElementById("mvpSelectPlayer");
@@ -5123,8 +5239,8 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     } else {
       playerSelect.innerHTML = `<option value="">-- Pilih Pemain --</option>` +
         players.map((p, idx) => `
-          <option value="${idx}" data-name="${p.name}" data-num="${p.number || ''}" data-pos="${p.pos || p.position || ''}" data-goals="${p.goals || 0}" data-photo="${p.photo || ''}">
-            #${p.number || '-'} ${p.name} (${p.pos || p.position || 'Pemain'})
+          <option value="${idx}" data-name="${_adminEsc(p.name)}" data-num="${_adminEsc(p.number || '')}" data-pos="${_adminEsc(p.pos || p.position || '')}" data-goals="${parseInt(p.goals, 10) || 0}" data-photo="${_adminEsc(p.photo ? _adminSafeImg(p.photo, '') : '')}">
+            #${_adminEsc(p.number || '-')} ${_adminEsc(p.name)} (${_adminEsc(p.pos || p.position || 'Pemain')})
           </option>
         `).join("");
     }
@@ -5304,20 +5420,24 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       return;
     }
 
-    container.innerHTML = moments.map(m => `
+    container.innerHTML = moments.map(m => {
+      const mPhoto = _adminSafeImg(m.image || m.media_url || m.mediaUrl, 'assets/moment_celebration.jpg');
+      const mIdEsc = _adminEsc(m.id);
+      return `
       <div style="display: flex; align-items: center; justify-content: space-between; background: var(--bg-surface-elevated); padding: 8px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); gap: 10px; margin-bottom: 6px;">
-        <img src="${m.image || 'assets/moment_celebration.jpg'}" alt="${m.title}" style="width: 48px; height: 48px; object-fit: cover; border-radius: 6px; flex-shrink: 0;">
+        <img src="${_adminEsc(mPhoto)}" alt="${_adminEsc(m.title)}" style="width: 48px; height: 48px; object-fit: cover; border-radius: 6px; flex-shrink: 0;">
         <div style="flex: 1; min-width: 0;">
-          <div style="font-size: 0.85rem; font-weight: 800; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${m.title}</div>
-          <div style="font-size: 0.72rem; color: var(--secondary); font-weight: 600;">${m.player} • ${m.team}</div>
-          <span style="font-size: 0.65rem; background: rgba(0,0,0,0.08); padding: 1px 6px; border-radius: 4px; color: var(--text-muted); font-weight: 700;">${m.tag || 'NEW'}</span>
+          <div style="font-size: 0.85rem; font-weight: 800; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${_adminEsc(m.title)}</div>
+          <div style="font-size: 0.72rem; color: var(--secondary); font-weight: 600;">${_adminEsc(m.player)} • ${_adminEsc(m.team)}</div>
+          <span style="font-size: 0.65rem; background: rgba(0,0,0,0.08); padding: 1px 6px; border-radius: 4px; color: var(--text-muted); font-weight: 700;">${_adminEsc(m.tag || 'NEW')}</span>
         </div>
         <div style="display: flex; gap: 6px; flex-shrink: 0;">
-          <button type="button" class="btn btn-outline btn-sm" onclick="admin.editMoment('${m.id}')" style="font-size: 0.7rem; padding: 2px 7px;">Edit</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="admin.deleteMoment('${m.id}')" style="color: #ef4444; font-size: 0.7rem; padding: 2px 7px;">Hapus</button>
+          <button type="button" class="btn btn-outline btn-sm" data-admin-action="edit-moment" data-moment-id="${mIdEsc}" style="font-size: 0.7rem; padding: 2px 7px;">Edit</button>
+          <button type="button" class="btn btn-outline btn-sm" data-admin-action="delete-moment" data-moment-id="${mIdEsc}" style="color: #ef4444; font-size: 0.7rem; padding: 2px 7px;">Hapus</button>
         </div>
       </div>
-    `).join("");
+    `;
+    }).join("");
   },
 
   // ==========================================
@@ -6378,25 +6498,27 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
       const teamOptionsHtml = teams.map(t => {
         const isSel = t.id === tData.matchedTeamId;
-        return `<option value="${t.id}" ${isSel ? 'selected' : ''}>[${t.category}] ${t.name} (Grup ${t.group || '-'})</option>`;
+        return `<option value="${_adminEsc(t.id)}" ${isSel ? 'selected' : ''}>[${_adminEsc(t.category)}] ${_adminEsc(t.name)} (Grup ${_adminEsc(t.group || '-')})</option>`;
       }).join("");
 
-      const playersTableRows = (tData.players || []).map((p, pIdx) => `
+      const playersTableRows = (tData.players || []).map((p, pIdx) => {
+        const pPhotoSafe = p.photo ? _adminSafeImg(p.photo, '') : '';
+        return `
         <tr>
           <td style="width:40px; text-align:center;">
-            <div style="position:relative; display:inline-block; cursor:pointer;" onclick="admin.triggerSinglePhotoUpload(${idx}, ${pIdx})" title="Klik untuk Ganti/Upload Foto Pemain">
-              ${p.photo ? `<img src="${p.photo}" class="batch-player-thumb" alt="${p.name}">` : `<span style="display:inline-block; width:26px; height:26px; border-radius:50%; background:#e2e8f0; text-align:center; line-height:26px; font-size:0.7rem;">📷</span>`}
+            <div style="position:relative; display:inline-block; cursor:pointer;" data-admin-action="trigger-single-photo" data-idx="${idx}" data-pidx="${pIdx}" title="Klik untuk Ganti/Upload Foto Pemain">
+              ${pPhotoSafe ? `<img src="${_adminEsc(pPhotoSafe)}" class="batch-player-thumb" alt="${_adminEsc(p.name)}">` : `<span style="display:inline-block; width:26px; height:26px; border-radius:50%; background:#e2e8f0; text-align:center; line-height:26px; font-size:0.7rem;">📷</span>`}
               <span style="position:absolute; bottom:-3px; right:-3px; background:#0284c7; color:#fff; font-size:0.55rem; border-radius:50%; width:12px; height:12px; display:flex; align-items:center; justify-content:center;">+</span>
             </div>
           </td>
           <td style="width:48px;">
-            <input type="number" class="batch-player-input" value="${p.no}" style="width:42px; text-align:center; font-weight:800; color:#0284c7;" onchange="admin.updateBatchPlayerField(${idx}, ${pIdx}, 'no', this.value)" min="1" max="99">
+            <input type="number" class="batch-player-input" value="${_adminEsc(p.no)}" style="width:42px; text-align:center; font-weight:800; color:#0284c7;" data-admin-change="batch-player-field" data-idx="${idx}" data-pidx="${pIdx}" data-field="no" min="1" max="99">
           </td>
           <td>
-            <input type="text" class="batch-player-input" value="${p.name}" style="width:100%; font-weight:700;" onchange="admin.updateBatchPlayerField(${idx}, ${pIdx}, 'name', this.value)" placeholder="Nama Lengkap Pemain">
+            <input type="text" class="batch-player-input" value="${_adminEsc(p.name)}" style="width:100%; font-weight:700;" data-admin-change="batch-player-field" data-idx="${idx}" data-pidx="${pIdx}" data-field="name" placeholder="Nama Lengkap Pemain">
           </td>
           <td style="width:90px;">
-            <select class="batch-player-input" style="width:100%; font-weight:700;" onchange="admin.updateBatchPlayerField(${idx}, ${pIdx}, 'pos', this.value)">
+            <select class="batch-player-input" style="width:100%; font-weight:700;" data-admin-change="batch-player-field" data-idx="${idx}" data-pidx="${pIdx}" data-field="pos">
               <option value="Kiper" ${p.pos === 'Kiper' ? 'selected' : ''}>Kiper</option>
               <option value="Anchor" ${p.pos === 'Anchor' ? 'selected' : ''}>Anchor</option>
               <option value="Flank" ${p.pos === 'Flank' ? 'selected' : ''}>Flank</option>
@@ -6404,19 +6526,23 @@ var admin = window.admin = Object.assign(window.admin || {}, {
             </select>
           </td>
           <td style="width:30px; text-align:center;">
-            <button type="button" onclick="admin.removeBatchPlayer(${idx}, ${pIdx})" title="Hapus Pemain" style="background:none; border:none; cursor:pointer; color:#ef4444; font-size:0.85rem;">🗑️</button>
+            <button type="button" data-admin-action="remove-batch-player" data-idx="${idx}" data-pidx="${pIdx}" title="Hapus Pemain" style="background:none; border:none; cursor:pointer; color:#ef4444; font-size:0.85rem;">🗑️</button>
           </td>
         </tr>
-      `).join("");
+      `;
+      }).join("");
+
+      const coachPhotoSafe = tData.coachPhoto ? _adminSafeImg(tData.coachPhoto, '') : '';
+      const managerPhotoSafe = tData.managerPhoto ? _adminSafeImg(tData.managerPhoto, '') : '';
 
       html += `
         <div class="batch-team-card ${isMatched ? 'matched' : 'unmatched'}" id="batchTeamCard_${idx}">
           <div class="batch-team-header">
             <div>
-              <span class="batch-team-title">📁 Tim: ${tData.teamName || tData.folderName}</span>
+              <span class="batch-team-title">📁 Tim: ${_adminEsc(tData.teamName || tData.folderName)}</span>
               <div style="margin-top: 4px; display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
                 <label style="font-size:0.74rem; font-weight:700; color:#475569;">Target Tim Turnamen:</label>
-                <select class="form-select" style="font-size:0.75rem; padding:3px 8px; width:auto; max-width:260px;" onchange="admin.updateBatchTeamMapping(${idx}, this.value)">
+                <select class="form-select" style="font-size:0.75rem; padding:3px 8px; width:auto; max-width:260px;" data-admin-change="batch-team-mapping" data-idx="${idx}">
                   <option value="">➕ Tambah Sebagai Tim Baru</option>
                   ${teamOptionsHtml}
                 </select>
@@ -6426,31 +6552,31 @@ var admin = window.admin = Object.assign(window.admin || {}, {
               <span class="batch-team-badge ${isMatched ? 'badge-matched' : 'badge-new'}">
                 ${isMatched ? '✅ Terhubung ke Turnamen' : '⚠️ Tim Baru'}
               </span>
-              <button type="button" onclick="admin.removeBatchTeam(${idx})" title="Hapus Tim Ini" style="background:none; border:none; cursor:pointer; color:#ef4444; font-size:0.85rem;">❌</button>
+              <button type="button" data-admin-action="remove-batch-team" data-idx="${idx}" title="Hapus Tim Ini" style="background:none; border:none; cursor:pointer; color:#ef4444; font-size:0.85rem;">❌</button>
             </div>
           </div>
 
           <div class="batch-official-preview">
             <div class="batch-official-item">
-              <div style="position:relative; cursor:pointer;" onclick="admin.triggerCoachPhotoUpload(${idx})" title="Upload Foto Pelatih">
-                ${tData.coachPhoto ? `<img src="${tData.coachPhoto}" class="batch-official-thumb" alt="Pelatih">` : `<span class="batch-official-thumb" style="display:inline-flex; align-items:center; justify-content:center; font-size:0.9rem;">👔</span>`}
+              <div style="position:relative; cursor:pointer;" data-admin-action="trigger-coach-photo" data-idx="${idx}" title="Upload Foto Pelatih">
+                ${coachPhotoSafe ? `<img src="${_adminEsc(coachPhotoSafe)}" class="batch-official-thumb" alt="Pelatih">` : `<span class="batch-official-thumb" style="display:inline-flex; align-items:center; justify-content:center; font-size:0.9rem;">👔</span>`}
                 <span style="position:absolute; bottom:-3px; right:-3px; background:#0284c7; color:#fff; font-size:0.55rem; border-radius:50%; width:12px; height:12px; display:flex; align-items:center; justify-content:center;">+</span>
               </div>
               <div style="flex:1;">
                 <div style="font-size:0.68rem; color:#64748b;">Pelatih (Coach):</div>
-                <input type="text" class="batch-player-input" value="${tData.coach || ''}" placeholder="Nama Pelatih" onchange="admin.batchParsedTeams[${idx}].coach = this.value" style="width:100%;">
+                <input type="text" class="batch-player-input" value="${_adminEsc(tData.coach || '')}" placeholder="Nama Pelatih" data-admin-change="batch-team-field" data-idx="${idx}" data-field="coach" style="width:100%;">
               </div>
             </div>
 
             <div class="batch-official-item">
-              <div style="position:relative; cursor:pointer;" onclick="admin.triggerManagerPhotoUpload(${idx})" title="Upload Foto Asisten Pelatih">
-                ${tData.managerPhoto ? `<img src="${tData.managerPhoto}" class="batch-official-thumb" alt="Asisten Pelatih">` : `<span class="batch-official-thumb" style="display:inline-flex; align-items:center; justify-content:center; font-size:0.9rem;">💼</span>`}
+              <div style="position:relative; cursor:pointer;" data-admin-action="trigger-manager-photo" data-idx="${idx}" title="Upload Foto Asisten Pelatih">
+                ${managerPhotoSafe ? `<img src="${_adminEsc(managerPhotoSafe)}" class="batch-official-thumb" alt="Asisten Pelatih">` : `<span class="batch-official-thumb" style="display:inline-flex; align-items:center; justify-content:center; font-size:0.9rem;">💼</span>`}
                 <span style="position:absolute; bottom:-3px; right:-3px; background:#0284c7; color:#fff; font-size:0.55rem; border-radius:50%; width:12px; height:12px; display:flex; align-items:center; justify-content:center;">+</span>
               </div>
               <div style="flex:1;">
                 <div style="font-size:0.68rem; color:#64748b;">Asisten Pelatih & Kostum:</div>
-                <input type="text" class="batch-player-input" value="${tData.manager || ''}" placeholder="Nama Asisten Pelatih" onchange="admin.batchParsedTeams[${idx}].manager = this.value" style="width:100%; margin-bottom:2px;">
-                <input type="text" class="batch-player-input" value="${tData.jerseyHome || 'Hijau - Putih'}" placeholder="Warna Kostum" onchange="admin.batchParsedTeams[${idx}].jerseyHome = this.value" style="width:100%;">
+                <input type="text" class="batch-player-input" value="${_adminEsc(tData.manager || '')}" placeholder="Nama Asisten Pelatih" data-admin-change="batch-team-field" data-idx="${idx}" data-field="manager" style="width:100%; margin-bottom:2px;">
+                <input type="text" class="batch-player-input" value="${_adminEsc(tData.jerseyHome || 'Hijau - Putih')}" placeholder="Warna Kostum" data-admin-change="batch-team-field" data-idx="${idx}" data-field="jerseyHome" style="width:100%;">
               </div>
             </div>
           </div>
@@ -6459,10 +6585,10 @@ var admin = window.admin = Object.assign(window.admin || {}, {
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
               <span style="font-size:0.76rem; font-weight:800; color:#334155;">Daftar Skuad Pemain (${tData.players ? tData.players.length : 0} Pemain)</span>
               <div style="display:flex; gap:6px;">
-                <button type="button" class="btn-batch-action" onclick="admin.addBatchPlayer(${idx})">
+                <button type="button" class="btn-batch-action" data-admin-action="add-batch-player" data-idx="${idx}">
                   <span>➕</span> Tambah Pemain
                 </button>
-                <button type="button" class="btn-batch-action" onclick="admin.openPasteTextForTeam(${idx})">
+                <button type="button" class="btn-batch-action" data-admin-action="open-paste-batch" data-idx="${idx}">
                   <span>📝</span> Tempel Teks Skuad
                 </button>
               </div>
@@ -6489,8 +6615,8 @@ var admin = window.admin = Object.assign(window.admin || {}, {
               <div style="padding:14px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:var(--radius-sm); text-align:center; font-size:0.76rem; color:#64748b;">
                 <div>Belum ada pemain di tim ini.</div>
                 <div style="margin-top:6px; display:flex; justify-content:center; gap:8px;">
-                  <button type="button" class="btn btn-sm btn-primary" onclick="admin.addBatchPlayer(${idx})" style="font-size:0.72rem; padding:3px 10px;">➕ Tambah Pemain Manual</button>
-                  <button type="button" class="btn btn-sm btn-outline" onclick="admin.openPasteTextForTeam(${idx})" style="font-size:0.72rem; padding:3px 10px;">📝 Tempel Teks Daftar Pemain</button>
+                  <button type="button" class="btn btn-sm btn-primary" data-admin-action="add-batch-player" data-idx="${idx}" style="font-size:0.72rem; padding:3px 10px;">➕ Tambah Pemain Manual</button>
+                  <button type="button" class="btn btn-sm btn-outline" data-admin-action="open-paste-batch" data-idx="${idx}" style="font-size:0.72rem; padding:3px 10px;">📝 Tempel Teks Daftar Pemain</button>
                 </div>
               </div>
             `}
@@ -7072,9 +7198,9 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       banner.id = "draftRecoveryBanner";
       banner.style.cssText = "position:fixed; bottom:74px; right:16px; z-index:1800; background:#065f46; color:#ffffff; padding:12px 16px; border-radius:12px; box-shadow:0 10px 25px rgba(0,0,0,0.3); display:flex; align-items:center; gap:10px; max-width:92vw; flex-wrap:wrap; font-size:0.8rem; border:1.5px solid #34d399;";
       banner.innerHTML = `
-        <span>🛡️ Draft <strong>${draftLabel}</strong> belum tersimpan!</span>
-        <button type="button" onclick="admin.resumeSavedDraft('${draftType}')" style="background:#10b981; color:#fff; border:none; border-radius:8px; padding:5px 12px; font-weight:700; cursor:pointer; font-size:0.78rem;">▶️ Lanjutkan</button>
-        <button type="button" onclick="admin.discardSavedDraft('${draftType}')" style="background:rgba(255,255,255,0.18); color:#fff; border:none; border-radius:8px; padding:5px 10px; font-weight:600; cursor:pointer; font-size:0.75rem;">✕ Buang</button>
+        <span>🛡️ Draft <strong>${_adminEsc(draftLabel)}</strong> belum tersimpan!</span>
+        <button type="button" data-admin-action="resume-draft" data-draft-type="${_adminEsc(draftType)}" style="background:#10b981; color:#fff; border:none; border-radius:8px; padding:5px 12px; font-weight:700; cursor:pointer; font-size:0.78rem;">▶️ Lanjutkan</button>
+        <button type="button" data-admin-action="discard-draft" data-draft-type="${_adminEsc(draftType)}" style="background:rgba(255,255,255,0.18); color:#fff; border:none; border-radius:8px; padding:5px 10px; font-weight:600; cursor:pointer; font-size:0.75rem;">✕ Buang</button>
       `;
       document.body.appendChild(banner);
     } catch (_) { }

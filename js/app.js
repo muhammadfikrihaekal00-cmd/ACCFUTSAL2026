@@ -5,6 +5,19 @@ function _safeStorageGet(storage, key) {
 function _safeStorageSet(storage, key, value) {
   try { storage.setItem(key, value); } catch (_) { }
 }
+const _esc = (v) => (window.Security && typeof window.Security.sanitize === 'function')
+  ? window.Security.sanitize(v)
+  : String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const _safeImg = (url, fb = '/assets/acc_logo.webp') => (window.Security && typeof window.Security.safeImageUrl === 'function')
+  ? window.Security.safeImageUrl(url, fb)
+  : (function (u) {
+      u = String(u || '').trim();
+      if (/^https:\/\//i.test(u)) return u;
+      if (/^\/?assets\/[a-z0-9_./-]+$/i.test(u) && !u.includes('..')) return u;
+      if (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(u)) return u;
+      return fb;
+    })(url);
+const _safeCol = (c, fb = '#0284c7') => /^#[0-9a-f]{3,8}$/i.test(String(c || '').trim()) ? String(c).trim() : fb;
 
 // Helper format nama orang (pemain, pelatih, manager, medis): Kapital di awal kata, huruf kecil setelahnya
 // Tetap menjaga singkatan gelar akademik (S.Pd, M.Pd, S.Sos, S.Ag, S.Or, S.H, S.Tr.Pi, dll), inisial bertitik, dan tanda hubung
@@ -3362,8 +3375,9 @@ var app = window.app = Object.assign(window.app || {}, {
   renderHeroBanner() {
     const bannerEl = document.getElementById("homeHeroBanner");
     if (!bannerEl) return;
-    const bannerImg = (this.store.data.config && this.store.data.config.heroBannerImage) || "assets/hero_banner.jpg";
-    bannerEl.style.backgroundImage = `url('${bannerImg}')`;
+    const rawBanner = (this.store.data.config && this.store.data.config.heroBannerImage) || "assets/hero_banner.jpg";
+    const bannerImg = _safeImg(rawBanner, "assets/hero_banner.jpg");
+    bannerEl.style.backgroundImage = `url('${bannerImg.replace(/'/g, "\\'")}')`;
     bannerEl.style.backgroundSize = "cover";
     bannerEl.style.backgroundPosition = "center";
   },
@@ -4159,16 +4173,15 @@ var app = window.app = Object.assign(window.app || {}, {
       rcCount = Math.max(rcCount, parseInt(p.rc, 10) || 0);
 
       const playerKey = p.id || p.no || p.name;
-      const detailUrl = `/daftar-tim/detail-tim/${encodeURIComponent(team.id)}/detail-pemain/${encodeURIComponent(playerKey)}`;
 
       return `
-        <div class="player-interactive-card" onclick="app.navigateTo('${detailUrl}', 'player-detail', { teamId: '${team.id}', playerId: '${encodeURIComponent(playerKey)}' })">
+        <div class="player-interactive-card" data-action="nav-player" data-team-id="${_esc(team.id)}" data-player-id="${_esc(playerKey)}">
           <div class="player-card-left">
-            <div class="player-jersey-badge">#${p.no || '-'}</div>
+            <div class="player-jersey-badge">#${_esc(p.no || '-')}</div>
             <div class="player-card-info">
-              <div class="player-card-name">${typeof Security !== 'undefined' ? Security.sanitize(p.name || 'Pemain') : (p.name || 'Pemain')}</div>
+              <div class="player-card-name">${_esc(p.name || 'Pemain')}</div>
               <div class="player-card-tags">
-                <span class="player-tag pos">${typeof Security !== 'undefined' ? Security.sanitize(p.pos || 'Flank') : (p.pos || 'Flank')}</span>
+                <span class="player-tag pos">${_esc(p.pos || 'Flank')}</span>
                 ${goalsCount > 0 ? `<span class="player-tag goal">⚽ ${goalsCount} Gol</span>` : ''}
                 ${ycCount > 0 ? `<span class="player-tag yc">🟨 ${ycCount}</span>` : ''}
                 ${rcCount > 0 ? `<span class="player-tag rc">🟥 ${rcCount}</span>` : ''}
@@ -4196,7 +4209,7 @@ var app = window.app = Object.assign(window.app || {}, {
         const isWin = (myScore || 0) > (oppScore || 0);
         const isLoss = (myScore || 0) < (oppScore || 0);
         const winBg = isWin ? 'background: rgba(16,185,129,0.2); color: #10b981; border: 1px solid rgba(16,185,129,0.4);' : (isLoss ? 'background: rgba(239,68,68,0.2); color: #ef4444;' : 'background: rgba(245,158,11,0.2); color: #f59e0b;');
-        statusBadge = `<span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; ${winBg}">${isWin ? 'MENANG' : (isLoss ? 'KALAH' : 'SERI')} (${myScore} - ${oppScore})</span>`;
+        statusBadge = `<span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; ${winBg}">${isWin ? 'MENANG' : (isLoss ? 'KALAH' : 'SERI')} (${Number(myScore) || 0} - ${Number(oppScore) || 0})</span>`;
       } else if (isLive) {
         statusBadge = `<span style="font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(239,68,68,0.25); color: #ef4444; border: 1px solid #ef4444;">● LIVE</span>`;
       }
@@ -4204,8 +4217,8 @@ var app = window.app = Object.assign(window.app || {}, {
       return `
         <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06); margin-bottom: 8px;">
           <div>
-            <div style="font-size: 0.84rem; font-weight: 700; color: #ffffff;">vs ${typeof Security !== 'undefined' ? Security.sanitize(oppName) : oppName}</div>
-            <div style="font-size: 0.70rem; color: #94a3b8; margin-top: 2px;">${m.date ? m.date + ' • ' : ''}${m.time || 'Waktu Pertandingan'}</div>
+            <div style="font-size: 0.84rem; font-weight: 700; color: #ffffff;">vs ${_esc(oppName)}</div>
+            <div style="font-size: 0.70rem; color: #94a3b8; margin-top: 2px;">${m.date ? _esc(m.date) + ' • ' : ''}${_esc(m.time || 'Waktu Pertandingan')}</div>
           </div>
           <div>${statusBadge}</div>
         </div>
@@ -4214,10 +4227,11 @@ var app = window.app = Object.assign(window.app || {}, {
 
     const container = document.getElementById("teamDetailPageContainer");
     if (container) {
+      const teamLogoUrl = team.logo ? _safeImg(team.logo, '') : '';
       container.innerHTML = `
         <div class="fullpage-nav-bar">
-          <button type="button" class="btn-fullpage-back" onclick="app.goBack('/tim', 'teams')">
-            ${this.getBackButtonText("← Kembali ke Daftar Tim")}
+          <button type="button" class="btn-fullpage-back" data-action="back-teams">
+            ${_esc(this.getBackButtonText("← Kembali ke Daftar Tim"))}
           </button>
           <div style="font-size: 0.76rem; color: #94a3b8;">
             Turnamen Futsal ACC 2026 / Profil Tim
@@ -4227,26 +4241,26 @@ var app = window.app = Object.assign(window.app || {}, {
         <div class="team-hero-card">
           <div class="team-hero-inner">
             <div class="team-hero-emblem-wrap">
-              ${team.logo ? `<img src="${team.logo}" alt="${team.name}" class="team-hero-emblem">` : `<span style="font-size: 2rem;">🏆</span>`}
+              ${teamLogoUrl ? `<img src="${_esc(teamLogoUrl)}" alt="${_esc(team.name)}" class="team-hero-emblem">` : `<span style="font-size: 2rem;">🏆</span>`}
             </div>
             <div class="team-hero-meta" style="flex: 1;">
               <div class="team-badge-row">
                 <span style="font-size: 0.72rem; font-weight: 800; padding: 3px 10px; border-radius: 99px; background: rgba(245,158,11,0.2); color: var(--accent-gold); border: 1px solid rgba(245,158,11,0.4);">
-                  Grup ${team.group && team.group !== '-' ? team.group : 'Belum Diundi'} • ${team.category || 'SMP'}
+                  Grup ${_esc(team.group && team.group !== '-' ? team.group : 'Belum Diundi')} • ${_esc(team.category || 'SMP')}
                 </span>
                 <span style="font-size: 0.72rem; padding: 3px 10px; border-radius: 99px; background: rgba(255,255,255,0.08); color: #e2e8f0;">
-                  📍 ${typeof Security !== 'undefined' ? Security.sanitize(team.city || 'Sulawesi Selatan') : (team.city || 'Sulawesi Selatan')}
+                  📍 ${_esc(team.city || 'Sulawesi Selatan')}
                 </span>
               </div>
-              <h1>${typeof Security !== 'undefined' ? Security.sanitize(team.name) : team.name}</h1>
+              <h1>${_esc(team.name)}</h1>
               ${teamStatusInfo.excluded ? `
                 <div style="margin: 6px 0 8px; padding: 7px 12px; border-radius: 10px; font-size: 0.78rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; ${teamStatusInfo.type === 'disqualified' ? 'background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45);' : 'background: rgba(245,158,11,0.18); color: #fde68a; border: 1px solid rgba(245,158,11,0.45);'}">
-                  <span>${teamStatusInfo.type === 'disqualified' ? '⛔' : '🏳️'} STATUS TIM: ${teamStatusInfo.badge}</span>
-                  <span style="font-weight: 500; opacity: 0.9;">(${teamStatusInfo.reason})</span>
+                  <span>${teamStatusInfo.type === 'disqualified' ? '⛔' : '🏳️'} STATUS TIM: ${_esc(teamStatusInfo.badge)}</span>
+                  <span style="font-weight: 500; opacity: 0.9;">(${_esc(teamStatusInfo.reason)})</span>
                 </div>
               ` : ''}
-              <p>Official Pelatih: <strong style="color: #ffffff;">${typeof Security !== 'undefined' ? Security.sanitize(off.coach || '-') : (off.coach || '-')}</strong></p>
-              <p style="margin-top: 3px;">Manager: <strong style="color: #ffffff;">${typeof Security !== 'undefined' ? Security.sanitize(off.manager || '-') : (off.manager || '-')}</strong> • Medis: <strong style="color: #ffffff;">${typeof Security !== 'undefined' ? Security.sanitize(off.medic || '-') : (off.medic || '-')}</strong></p>
+              <p>Official Pelatih: <strong style="color: #ffffff;">${_esc(off.coach || '-')}</strong></p>
+              <p style="margin-top: 3px;">Manager: <strong style="color: #ffffff;">${_esc(off.manager || '-')}</strong> • Medis: <strong style="color: #ffffff;">${_esc(off.medic || '-')}</strong></p>
             </div>
           </div>
 
@@ -4506,10 +4520,11 @@ var app = window.app = Object.assign(window.app || {}, {
 
     const container = document.getElementById("playerDetailPageContainer");
     if (container) {
+      const pPhotoSafe = player.photo ? _safeImg(player.photo, 'assets/acc_logo.png') : '';
       container.innerHTML = `
         <div class="fullpage-nav-bar">
-          <button type="button" class="btn-fullpage-back" onclick="app.goBack('/daftar-tim/detail-tim/${encodeURIComponent(team.id)}', 'team-detail', { teamId: '${team.id}' })">
-            ${this.getBackButtonText(`← Kembali ke Profil Tim ${typeof Security !== 'undefined' ? Security.sanitize(team.name) : team.name}`)}
+          <button type="button" class="btn-fullpage-back" data-action="back-team-detail" data-team-id="${_esc(team.id)}">
+            ${_esc(this.getBackButtonText(`← Kembali ke Profil Tim ${team.name || ''}`))}
           </button>
           <div style="font-size: 0.76rem; color: #94a3b8;">
             Turnamen Futsal ACC 2026 / Profil Pemain
@@ -4517,23 +4532,23 @@ var app = window.app = Object.assign(window.app || {}, {
         </div>
 
         <div class="player-hero-card">
-          <div class="player-watermark-number">#${player.no || ''}</div>
+          <div class="player-watermark-number">#${_esc(player.no || '')}</div>
           <div class="player-hero-inner">
             <div class="player-hero-photo-wrap">
-              ${player.photo ? `<img src="${player.photo}" alt="${player.name}" class="player-hero-photo" onerror="this.onerror=null; this.classList.add('is-fallback'); this.src='assets/acc_logo.png';">` : `<img src="assets/acc_logo.png" alt="ACC 2026" class="player-hero-photo is-fallback">`}
+              ${pPhotoSafe ? `<img src="${_esc(pPhotoSafe)}" alt="${_esc(player.name)}" class="player-hero-photo" onerror="this.onerror=null; this.classList.add('is-fallback'); this.src='assets/acc_logo.png';">` : `<img src="assets/acc_logo.png" alt="ACC 2026" class="player-hero-photo is-fallback">`}
             </div>
             <div class="player-hero-meta" style="flex: 1;">
               <div class="team-badge-row">
                 <span style="font-size: 0.74rem; font-weight: 800; padding: 4px 12px; border-radius: 99px; ${statusBg}">
-                  ● ${statusLabel}
+                  ● ${_esc(statusLabel)}
                 </span>
                 <span style="font-size: 0.74rem; padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,0.08); color: #ffffff;">
-                  Posisi: ${typeof Security !== 'undefined' ? Security.sanitize(player.pos || 'Flank') : (player.pos || 'Flank')}
+                  Posisi: ${_esc(player.pos || 'Flank')}
                 </span>
               </div>
-              <h1>${typeof Security !== 'undefined' ? Security.sanitize(player.name) : player.name} <span style="color: var(--accent-gold);">#${player.no || '-'}</span></h1>
-              <p>Asal Tim: <strong style="color: #ffffff;">${typeof Security !== 'undefined' ? Security.sanitize(team.name) : team.name}</strong> (${team.category || 'SMP'})</p>
-              <p style="margin-top: 3px;">Pelatih: <strong style="color: #ffffff;">${typeof Security !== 'undefined' ? Security.sanitize(team.official?.coach || '-') : (team.official?.coach || '-')}</strong></p>
+              <h1>${_esc(player.name)} <span style="color: var(--accent-gold);">#${_esc(player.no || '-')}</span></h1>
+              <p>Asal Tim: <strong style="color: #ffffff;">${_esc(team.name)}</strong> (${_esc(team.category || 'SMP')})</p>
+              <p style="margin-top: 3px;">Pelatih: <strong style="color: #ffffff;">${_esc(team.official?.coach || '-')}</strong></p>
             </div>
           </div>
 
@@ -4565,10 +4580,10 @@ var app = window.app = Object.assign(window.app || {}, {
             ${playerEventsLog.length > 0 ? playerEventsLog.map(ev => `
               <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.06); margin-bottom: 8px;">
                 <div style="display: flex; align-items: center; gap: 10px;">
-                  <span style="padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.1); font-family: monospace; font-size: 0.76rem; font-weight: 700; color: #ffffff;">${ev.minute}</span>
+                  <span style="padding: 3px 8px; border-radius: 6px; background: rgba(255,255,255,0.1); font-family: monospace; font-size: 0.76rem; font-weight: 700; color: #ffffff;">${_esc(ev.minute)}</span>
                   <div>
-                    <strong style="font-size: 0.84rem; color: #ffffff; display: block;">${ev.matchTitle}</strong>
-                    <span style="font-size: 0.72rem; color: #94a3b8;">${ev.note}</span>
+                    <strong style="font-size: 0.84rem; color: #ffffff; display: block;">${_esc(ev.matchTitle)}</strong>
+                    <span style="font-size: 0.72rem; color: #94a3b8;">${_esc(ev.note)}</span>
                   </div>
                 </div>
                 <div>
@@ -4749,13 +4764,13 @@ var app = window.app = Object.assign(window.app || {}, {
     if (newsSection) newsSection.style.display = newsList.length > 0 ? "" : "none";
     if (newsContainer) {
       newsContainer.innerHTML = newsList.map((n, idx) => `
-        <div class="news-card scroll-reveal ${idx % 2 === 1 ? 'reveal-right' : ''}" onclick="app.openNewsModal('${n.id}')" style="cursor: pointer;" title="Klik untuk membaca selengkapnya">
+        <div class="news-card scroll-reveal ${idx % 2 === 1 ? 'reveal-right' : ''}" data-action="open-news" data-news-id="${_esc(n.id)}" style="cursor: pointer;" title="Klik untuk membaca selengkapnya">
           <div class="news-header-meta">
-            <span class="news-tag">${n.tag}</span>
-            <span class="news-date">📅 ${n.date}</span>
+            <span class="news-tag">${_esc(n.tag)}</span>
+            <span class="news-date">📅 ${_esc(n.date)}</span>
           </div>
-          <div class="news-title">${n.title}</div>
-          <div class="news-desc">${n.desc}</div>
+          <div class="news-title">${_esc(n.title)}</div>
+          <div class="news-desc">${_esc(n.desc)}</div>
           <div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between;">
             <span style="font-size: 0.72rem; color: var(--accent-gold); font-weight: 700;">ACC Newsroom</span>
             <span style="font-size: 0.75rem; color: var(--primary); font-weight: 700; cursor: pointer;">Baca Selengkapnya ➔</span>
@@ -4815,34 +4830,33 @@ var app = window.app = Object.assign(window.app || {}, {
 
     if (track) {
       track.innerHTML = mvps.map((mvp, idx) => {
-        const pName = mvp.name || "Bintang Lapangan";
-        const pNum = mvp.number ? `(#${mvp.number})` : "";
-        const pTeam = mvp.team || "-";
-        const pCat = mvp.category ? `[${mvp.category}] ` : "";
-        const pPos = mvp.pos || mvp.position ? `Posisi: ${mvp.pos || mvp.position}` : "";
-        const pBadge = mvp.badge || "MVP MATCHDAY";
-        const pTagline = mvp.tagline || "PERFORMA GEMILANG &amp; FAIR PLAY";
-        const pPhoto = mvp.photo || "/assets/acc_logo.webp";
+        const pNameRaw = mvp.name || "Bintang Lapangan";
+        const pNumRaw = mvp.number ? `(#${mvp.number})` : "";
+        const pTeamRaw = mvp.team || "-";
+        const pPosRaw = mvp.pos || mvp.position ? `Posisi: ${mvp.pos || mvp.position}` : "";
+        const pTaglineRaw = mvp.tagline || "PERFORMA GEMILANG & FAIR PLAY";
+        const pPhoto = _safeImg(mvp.photo, "/assets/acc_logo.webp");
         const pGoals = parseInt(mvp.goals, 10) || 0;
-        const pMotm = mvp.motm || `${mvp.motmCount || 1}x`;
-        const pRating = mvp.rating || this.calculatePlayerRating(mvp);
-        const pQuote = mvp.quote ? `"${mvp.quote}"` : "";
+        const pMotmRaw = mvp.motm || `${mvp.motmCount || 1}x`;
+        const pRating = _esc(mvp.rating || this.calculatePlayerRating(mvp));
+        const pQuoteRaw = mvp.quote ? `"${mvp.quote}"` : "";
+        const mvpIdVal = _esc(mvp.id || idx);
 
         return `
           <div class="mvp-carousel-slide" data-index="${idx}">
             <div class="mvp-spotlight-card">
               <div class="mvp-photo-wrapper">
-                <img src="${pPhoto}" alt="Foto ${pName}" class="mvp-photo-img" width="160" height="200" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/acc_logo.webp'">
+                <img src="${_esc(pPhoto)}" alt="Foto ${_esc(pNameRaw)}" class="mvp-photo-img" width="160" height="200" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/acc_logo.webp'">
               </div>
 
               <div class="mvp-details-col">
                 <div class="mvp-tagline">
-                  <span>🔥</span> <span>${pTagline}</span>
+                  <span>🔥</span> <span>${_esc(pTaglineRaw)}</span>
                 </div>
-                <div class="mvp-player-name">${pName} ${pNum}</div>
+                <div class="mvp-player-name">${_esc(pNameRaw)} ${_esc(pNumRaw)}</div>
                 <div class="mvp-team-row">
-                  <span>${pTeam}</span>
-                  ${pPos ? `<span>•</span><span style="color: var(--secondary);">${pPos}</span>` : ""}
+                  <span>${_esc(pTeamRaw)}</span>
+                  ${pPosRaw ? `<span>•</span><span style="color: var(--secondary);">${_esc(pPosRaw)}</span>` : ""}
                 </div>
 
                 <div class="mvp-stats-grid">
@@ -4851,7 +4865,7 @@ var app = window.app = Object.assign(window.app || {}, {
                     <div class="mvp-stat-lbl">GOL</div>
                   </div>
                   <div class="mvp-stat-box">
-                    <div class="mvp-stat-val">${pMotm}</div>
+                    <div class="mvp-stat-val">${_esc(pMotmRaw)}</div>
                     <div class="mvp-stat-lbl">MOTM</div>
                   </div>
                   <div class="mvp-stat-box">
@@ -4860,17 +4874,17 @@ var app = window.app = Object.assign(window.app || {}, {
                   </div>
                 </div>
 
-                ${pQuote ? `<div class="mvp-quote-box"><p>${pQuote}</p></div>` : ""}
+                ${pQuoteRaw ? `<div class="mvp-quote-box"><p>${_esc(pQuoteRaw)}</p></div>` : ""}
 
                 <div class="mvp-actions-row" style="display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; align-items: center;">
                   <button class="btn btn-outline btn-sm" onclick="app.switchTab('stats')">
                     Statistik Lengkap →
                   </button>
                   ${isAdmin ? `
-                    <button class="btn btn-admin btn-sm" onclick="admin.openEditMvpItemModal('${mvp.id || idx}')" style="font-size: 0.75rem; padding: 4px 10px;">
+                    <button class="btn btn-admin btn-sm" data-action="edit-mvp" data-mvp-id="${mvpIdVal}" style="font-size: 0.75rem; padding: 4px 10px;">
                       ✏️ Edit MVP
                     </button>
-                    <button class="btn btn-outline btn-sm" onclick="admin.deleteMvpItem('${mvp.id || idx}')" style="font-size: 0.75rem; padding: 4px 10px; color: #ef4444; border-color: rgba(239, 68, 68, 0.4);">
+                    <button class="btn btn-outline btn-sm" data-action="delete-mvp" data-mvp-id="${mvpIdVal}" style="font-size: 0.75rem; padding: 4px 10px; color: #ef4444; border-color: rgba(239, 68, 68, 0.4);">
                       🗑️ Hapus
                     </button>
                   ` : ""}
@@ -4893,7 +4907,7 @@ var app = window.app = Object.assign(window.app || {}, {
       if (mvps.length > 1) {
         dotsContainer.style.display = "flex";
         dotsContainer.innerHTML = mvps.map((_, i) => `
-          <div class="mvp-dot ${i === 0 ? 'active' : ''}" onclick="app.goToMvpSlide(${i})" title="Pemain ${i + 1}"></div>
+          <div class="mvp-dot ${i === 0 ? 'active' : ''}" data-action="go-mvp-slide" data-slide-idx="${i}" title="Pemain ${i + 1}"></div>
         `).join("");
       } else {
         dotsContainer.style.display = "none";
@@ -4957,19 +4971,21 @@ var app = window.app = Object.assign(window.app || {}, {
 
     const isAdmin = this.isAdmin();
     container.innerHTML = moments.map((m, idx) => {
-      let photoUrl = m.image || m.media_url || m.mediaUrl || '/assets/hero_banner.webp';
-      if (/^\/?assets\/(hero_banner|moment_celebration|moment_gk_save|moment_strike|moment_trophy)\.jpg$/i.test(photoUrl)) {
-        photoUrl = '/' + photoUrl.replace(/^\//, '').replace(/\.jpg$/i, '.webp');
+      let rawPhoto = m.image || m.media_url || m.mediaUrl || '/assets/hero_banner.webp';
+      if (/^\/?assets\/(hero_banner|moment_celebration|moment_gk_save|moment_strike|moment_trophy)\.jpg$/i.test(rawPhoto)) {
+        rawPhoto = '/' + rawPhoto.replace(/^\//, '').replace(/\.jpg$/i, '.webp');
       }
-      const badgeText = m.badge || '🔥 HIGHLIGHT';
-      const tagText = m.tag || 'NEW';
-      const playerText = m.player ? `<span>⚽</span> <span>${m.player}</span>` : '';
-      const teamText = m.team ? `<span>📍</span> <span>${m.team}</span>` : '';
-      const titleText = m.title || 'Momen ACC 2026';
+      const photoUrl = _safeImg(rawPhoto, '/assets/hero_banner.webp');
+      const badgeText = _esc(m.badge || '🔥 HIGHLIGHT');
+      const tagText = _esc(m.tag || 'NEW');
+      const playerText = m.player ? `<span>⚽</span> <span>${_esc(m.player)}</span>` : '';
+      const teamText = m.team ? `<span>📍</span> <span>${_esc(m.team)}</span>` : '';
+      const titleText = _esc(m.title || 'Momen ACC 2026');
+      const mIdEsc = _esc(m.id);
 
       return `
-        <div class="moment-card" onclick="app.openMomentModal('${m.id}')" title="Klik untuk lihat sorotan momen">
-          <img src="${photoUrl}" class="moment-card-bg-img" alt="${titleText}" width="400" height="250" loading="${idx < 2 ? 'eager' : 'lazy'}" decoding="async" fetchpriority="${idx === 0 ? 'high' : 'auto'}" onerror="this.onerror=null;this.src='/assets/hero_banner.webp';">
+        <div class="moment-card" data-action="open-moment" data-moment-id="${mIdEsc}" title="Klik untuk lihat sorotan momen">
+          <img src="${_esc(photoUrl)}" class="moment-card-bg-img" alt="${titleText}" width="400" height="250" loading="${idx < 2 ? 'eager' : 'lazy'}" decoding="async" fetchpriority="${idx === 0 ? 'high' : 'auto'}" onerror="this.onerror=null;this.src='/assets/hero_banner.webp';">
           <!-- Top Bar: Non-colliding Flex Layout -->
           <div class="moment-card-topbar">
             <div class="moment-badges-wrap">
@@ -4977,11 +4993,11 @@ var app = window.app = Object.assign(window.app || {}, {
               ${tagText ? `<span class="moment-badge-new">${tagText}</span>` : ''}
             </div>
             ${isAdmin ? `
-              <div class="moment-admin-quick-actions" onclick="event.stopPropagation()">
-                <button type="button" class="moment-quick-btn edit" onclick="event.stopPropagation(); admin.editMoment('${m.id}')" title="Edit Momen">
+              <div class="moment-admin-quick-actions" data-stop-prop="1">
+                <button type="button" class="moment-quick-btn edit" data-action="edit-moment" data-stop-prop="1" data-moment-id="${mIdEsc}" title="Edit Momen">
                   ✏️ Edit
                 </button>
-                <button type="button" class="moment-quick-btn delete" onclick="event.stopPropagation(); admin.deleteMoment('${m.id}')" title="Hapus Momen">
+                <button type="button" class="moment-quick-btn delete" data-action="delete-moment" data-stop-prop="1" data-moment-id="${mIdEsc}" title="Hapus Momen">
                   🗑️
                 </button>
               </div>
@@ -5026,7 +5042,7 @@ var app = window.app = Object.assign(window.app || {}, {
     const team = document.getElementById("momentModalTeam");
     const caption = document.getElementById("momentModalCaption");
 
-    if (imgEl) imgEl.src = moment.image || moment.media_url || moment.mediaUrl || 'assets/moment_celebration.jpg';
+    if (imgEl) imgEl.src = _safeImg(moment.image || moment.media_url || moment.mediaUrl, 'assets/moment_celebration.jpg');
     if (badgeNew) badgeNew.textContent = moment.tag || 'NEW';
     if (badgeTag) badgeTag.textContent = moment.badge || '🔥 HIGHLIGHT';
     if (headline) headline.textContent = moment.title;
@@ -5080,7 +5096,7 @@ var app = window.app = Object.assign(window.app || {}, {
 
     if (imgContainer && imgEl) {
       if (newsItem.image) {
-        imgEl.src = newsItem.image;
+        imgEl.src = _safeImg(newsItem.image, 'assets/hero_banner.jpg');
         imgContainer.style.display = "block";
       } else {
         imgContainer.style.display = "none";
@@ -5246,19 +5262,24 @@ var app = window.app = Object.assign(window.app || {}, {
 
       const generateGroup = (isCloned = false) => {
         return baseList.map(s => {
-          const logoHtml = s.image ?
-            `<img src="${s.image}" alt="${s.name}" class="sponsor-marquee-logo ${tierClass}" width="${tierClass === 'tier-primary' ? '180' : '140'}" height="${tierClass === 'tier-primary' ? '105' : '70'}" loading="lazy" decoding="async">` :
+          const sImg = s.image ? _safeImg(s.image, '') : '';
+          const sNameEsc = _esc(s.name || '');
+          const sRoleEsc = s.role ? ' - ' + _esc(s.role) : '';
+          const sTierEsc = _esc(s.tierKey || 'platinum');
+          const sIdEsc = _esc(s.id || s.name || '');
+          const logoHtml = sImg ?
+            `<img src="${_esc(sImg)}" alt="${sNameEsc}" class="sponsor-marquee-logo ${tierClass}" width="${tierClass === 'tier-primary' ? '180' : '140'}" height="${tierClass === 'tier-primary' ? '105' : '70'}" loading="lazy" decoding="async">` :
             `<div class="sponsor-marquee-fallback ${tierClass}">
-              <span class="sponsor-fallback-icon">${s.icon || '🤝'}</span>
-              <span class="sponsor-fallback-name">${s.name}</span>
+              <span class="sponsor-fallback-icon">${_esc(s.icon || '🤝')}</span>
+              <span class="sponsor-fallback-name">${sNameEsc}</span>
             </div>`;
 
           return `
-            <div class="sponsor-marquee-item ${tierClass}" title="${s.name}${s.role ? ' - ' + s.role : ''}">
+            <div class="sponsor-marquee-item ${tierClass}" title="${sNameEsc}${sRoleEsc}">
               ${(isPanitia && !isCloned) ? `
                 <div class="sponsor-marquee-admin-actions">
-                  <button type="button" class="btn-sponsor-act edit" onclick="admin.editSponsor('${s.tierKey}', '${s.id || s.name}')" title="Edit Sponsor">✏️</button>
-                  <button type="button" class="btn-sponsor-act del" onclick="admin.deleteSponsor('${s.tierKey}', '${s.id || s.name}')" title="Hapus Sponsor">🗑️</button>
+                  <button type="button" class="btn-sponsor-act edit" data-action="edit-sponsor" data-tier="${sTierEsc}" data-sponsor-id="${sIdEsc}" title="Edit Sponsor">✏️</button>
+                  <button type="button" class="btn-sponsor-act del" data-action="delete-sponsor" data-tier="${sTierEsc}" data-sponsor-id="${sIdEsc}" title="Hapus Sponsor">🗑️</button>
                 </div>
               ` : ''}
               ${logoHtml}
@@ -5352,8 +5373,8 @@ var app = window.app = Object.assign(window.app || {}, {
 
     let html = `<option value="all">⚽ Semua Klub</option>`;
     combinedTeams.forEach(t => {
-      const gBadge = t.group && t.group !== 'null' && t.group !== '-' ? ` [Grup ${t.group}]` : "";
-      html += `<option value="${t.id}">${t.name}${gBadge}</option>`;
+      const gBadge = t.group && t.group !== 'null' && t.group !== '-' ? ` [Grup ${_esc(t.group)}]` : "";
+      html += `<option value="${_esc(t.id)}">${_esc(t.name)}${gBadge}</option>`;
     });
 
     teamSelect.innerHTML = html;
@@ -5546,8 +5567,8 @@ var app = window.app = Object.assign(window.app || {}, {
       if (groupKey !== lastMatchGroupKey) {
         lastMatchGroupKey = groupKey;
         const isLiveGroup = groupKey === "__LIVE__";
-        const mdLabel = (m.matchday || m.day) ? `Matchday ${m.matchday || m.day}` : "";
-        const dateLabel = m.date || "Jadwal Pertandingan";
+        const mdLabel = (m.matchday || m.day) ? `Matchday ${_esc(m.matchday || m.day)}` : "";
+        const dateLabel = _esc(m.date || "Jadwal Pertandingan");
         stickyHeaderHtml = isLiveGroup
           ? `<div class="matches-date-sticky-header is-live-group"><span>🔴 SEDANG BERLANGSUNG</span><span>LIVE</span></div>`
           : `<div class="matches-date-sticky-header"><span>📅 ${dateLabel}</span>${mdLabel ? `<span>${mdLabel}</span>` : ""}</div>`;
@@ -5580,6 +5601,7 @@ var app = window.app = Object.assign(window.app || {}, {
       const isUpcoming = !isFinished;
       const statusClass = isFinished ? "status-finished" : "status-upcoming";
       const swipeClass = idx % 2 === 1 ? 'scroll-reveal reveal-right' : 'scroll-reveal';
+      const safeMatchId = _esc(m.id);
 
       let statusBarHtml = "";
       if (isKnockout && !hasDeterminedTeams) {
@@ -5589,7 +5611,7 @@ var app = window.app = Object.assign(window.app || {}, {
               <strong>AKAN DATANG • MENUNGGU TIM LOLOS</strong>
             </div>
             <div class="bar-right">
-              <span>${m.time || ''}</span>
+              <span>${_esc(m.time || '')}</span>
             </div>
           </div>
         `;
@@ -5611,7 +5633,7 @@ var app = window.app = Object.assign(window.app || {}, {
               <strong>AKAN DATANG</strong>
             </div>
             <div class="bar-right">
-              <span>${m.time || 'Waktu Belum Diatur'}</span>
+              <span>${_esc(m.time || 'Waktu Belum Diatur')}</span>
             </div>
           </div>
         `;
@@ -5645,19 +5667,22 @@ var app = window.app = Object.assign(window.app || {}, {
         `<span class="match-category-tag cat-sd">SD</span>` :
         `<span class="match-category-tag cat-smp">SMP</span>`;
 
+      const homeLogoSafe = home.logo ? _safeImg(home.logo, '') : '';
+      const awayLogoSafe = away.logo ? _safeImg(away.logo, '') : '';
+
       return `${stickyHeaderHtml}
-        <div id="match-card-${m.id}" data-match-id="${m.id}" class="match-card uefa-fixture-card ${statusClass} ${swipeClass} ${this.isMatchGoalFlashing(m.id) ? 'score-goal-flash' : ''}">
+        <div id="match-card-${safeMatchId}" data-match-id="${safeMatchId}" class="match-card uefa-fixture-card ${statusClass} ${swipeClass} ${this.isMatchGoalFlashing(m.id) ? 'score-goal-flash' : ''}">
           ${statusBarHtml}
           <!-- HEADER META -->
           <div class="fixture-header-meta">
             <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               ${catBadge}
-              <span class="fixture-group-pill">${this.getMatchStageName(m)}</span>
+              <span class="fixture-group-pill">${_esc(this.getMatchStageName(m))}</span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
-              <span class="fixture-time-hint">${m.date}</span>
+              <span class="fixture-time-hint">${_esc(m.date)}</span>
               <span class="match-status-tag ${statusClass}">
-                ${isFinished ? (hasPenalties ? `FT (P: ${m.penaltyHomeScore}-${m.penaltyAwayScore})` : 'Selesai') : (m.time || 'Waktu Belum Diatur')}
+                ${isFinished ? (hasPenalties ? `FT (P: ${Number(m.penaltyHomeScore) || 0}-${Number(m.penaltyAwayScore) || 0})` : 'Selesai') : _esc(m.time || 'Waktu Belum Diatur')}
               </span>
             </div>
           </div>
@@ -5666,18 +5691,18 @@ var app = window.app = Object.assign(window.app || {}, {
           <div class="match-fixture-content">
             
             <!-- BARIS 1: TIM HOME -->
-            <div class="fixture-team-row" onclick="${home.id ? `app.openTeamModal('${home.id}')` : `app.showToast('Tim yang lolos belum ditentukan (menunggu hasil fase grup)')`}" title="${home.id ? 'Klik untuk lihat profil tim' : 'Menunggu tim lolos'}">
+            <div class="fixture-team-row" data-action="open-team" data-team-id="${_esc(home.id || '')}" title="${home.id ? 'Klik untuk lihat profil tim' : 'Menunggu tim lolos'}">
               <div class="fixture-team-left">
-                <div class="team-avatar-mini${home.logo ? ' has-logo' : ''}" style="background: ${home.logo ? '#ffffff' : (home.badgeColor || '#10b981')};${home.logo ? ' padding: 4px; box-sizing: border-box;' : ''}">
-                  ${home.logo ? `<img src="${home.logo}" class="team-logo-img" alt="${home.name}" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-size:0.72rem;font-weight:800;color:#cbd5e1;">${(home.shortName || 'TBD').substring(0, 3)}</span>`}
+                <div class="team-avatar-mini${homeLogoSafe ? ' has-logo' : ''}" style="background: ${homeLogoSafe ? '#ffffff' : _safeCol(home.badgeColor, '#10b981')};${homeLogoSafe ? ' padding: 4px; box-sizing: border-box;' : ''}">
+                  ${homeLogoSafe ? `<img src="${_esc(homeLogoSafe)}" class="team-logo-img" alt="${_esc(home.name)}" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-size:0.72rem;font-weight:800;color:#cbd5e1;">${_esc((home.shortName || 'TBD').substring(0, 3))}</span>`}
                 </div>
                 <div class="fixture-team-name-wrap">
-                  <div class="fixture-team-fullname ${home.isPlaceholder ? 'text-placeholder' : ''}">${home.name}</div>
-                  <div class="fixture-team-subcity">📍 ${home.city || '-'}</div>
+                  <div class="fixture-team-fullname ${home.isPlaceholder ? 'text-placeholder' : ''}">${_esc(home.name)}</div>
+                  <div class="fixture-team-subcity">📍 ${_esc(home.city || '-')}</div>
                 </div>
               </div>
               <div class="fixture-score-number">
-                ${homeScore} ${hasPenalties ? `<small style="font-size:0.75rem; color:#ca8a04; font-weight:700;">(${m.penaltyHomeScore})</small>` : ''}
+                ${_esc(homeScore)} ${hasPenalties ? `<small style="font-size:0.75rem; color:#ca8a04; font-weight:700;">(${Number(m.penaltyHomeScore) || 0})</small>` : ''}
               </div>
             </div>
 
@@ -5689,16 +5714,16 @@ var app = window.app = Object.assign(window.app || {}, {
         return `
                   <span class="fixture-event-chip scorer ${isOg ? 'own-goal-chip' : ''}">
                     <span>${isOg ? '⚡' : '⚽'}</span>
-                    <span>${s.player}</span>
-                    <span class="chip-min">${s.minute}</span>
+                    <span>${_esc(s.player)}</span>
+                    <span class="chip-min">${_esc(s.minute)}</span>
                   </span>
                   `;
       }).join("")}
                 ${homeCards.map(c => `
                   <span class="fixture-event-chip">
                     <span class="${c.type === 'yellow' ? 'card-icon-y' : 'card-icon-r'}"></span>
-                    <span>${c.player}</span>
-                    <span class="chip-min">${c.minute}</span>
+                    <span>${_esc(c.player)}</span>
+                    <span class="chip-min">${_esc(c.minute)}</span>
                   </span>
                 `).join("")}
               </div>
@@ -5707,18 +5732,18 @@ var app = window.app = Object.assign(window.app || {}, {
             <div class="fixture-row-divider"></div>
 
             <!-- BARIS 2: TIM AWAY -->
-            <div class="fixture-team-row" onclick="${away.id ? `app.openTeamModal('${away.id}')` : `app.showToast('Tim yang lolos belum ditentukan (menunggu hasil fase grup)')`}" title="${away.id ? 'Klik untuk lihat profil tim' : 'Menunggu tim lolos'}">
+            <div class="fixture-team-row" data-action="open-team" data-team-id="${_esc(away.id || '')}" title="${away.id ? 'Klik untuk lihat profil tim' : 'Menunggu tim lolos'}">
               <div class="fixture-team-left">
-                <div class="team-avatar-mini${away.logo ? ' has-logo' : ''}" style="background: ${away.logo ? '#ffffff' : (away.badgeColor || '#3b82f6')};${away.logo ? ' padding: 4px; box-sizing: border-box;' : ''}">
-                  ${away.logo ? `<img src="${away.logo}" class="team-logo-img" alt="${away.name}" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-size:0.72rem;font-weight:800;color:#cbd5e1;">${(away.shortName || 'TBD').substring(0, 3)}</span>`}
+                <div class="team-avatar-mini${awayLogoSafe ? ' has-logo' : ''}" style="background: ${awayLogoSafe ? '#ffffff' : _safeCol(away.badgeColor, '#3b82f6')};${awayLogoSafe ? ' padding: 4px; box-sizing: border-box;' : ''}">
+                  ${awayLogoSafe ? `<img src="${_esc(awayLogoSafe)}" class="team-logo-img" alt="${_esc(away.name)}" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-size:0.72rem;font-weight:800;color:#cbd5e1;">${_esc((away.shortName || 'TBD').substring(0, 3))}</span>`}
                 </div>
                 <div class="fixture-team-name-wrap">
-                  <div class="fixture-team-fullname ${away.isPlaceholder ? 'text-placeholder' : ''}">${away.name}</div>
-                  <div class="fixture-team-subcity">📍 ${away.city || '-'}</div>
+                  <div class="fixture-team-fullname ${away.isPlaceholder ? 'text-placeholder' : ''}">${_esc(away.name)}</div>
+                  <div class="fixture-team-subcity">📍 ${_esc(away.city || '-')}</div>
                 </div>
               </div>
               <div class="fixture-score-number">
-                ${awayScore} ${hasPenalties ? `<small style="font-size:0.75rem; color:#ca8a04; font-weight:700;">(${m.penaltyAwayScore})</small>` : ''}
+                ${_esc(awayScore)} ${hasPenalties ? `<small style="font-size:0.75rem; color:#ca8a04; font-weight:700;">(${Number(m.penaltyAwayScore) || 0})</small>` : ''}
               </div>
             </div>
 
@@ -5730,16 +5755,16 @@ var app = window.app = Object.assign(window.app || {}, {
         return `
                   <span class="fixture-event-chip scorer ${isOg ? 'own-goal-chip' : ''}">
                     <span>${isOg ? '⚡' : '⚽'}</span>
-                    <span>${s.player}</span>
-                    <span class="chip-min">${s.minute}</span>
+                    <span>${_esc(s.player)}</span>
+                    <span class="chip-min">${_esc(s.minute)}</span>
                   </span>
                   `;
       }).join("")}
                 ${awayCards.map(c => `
                   <span class="fixture-event-chip">
                     <span class="${c.type === 'yellow' ? 'card-icon-y' : 'card-icon-r'}"></span>
-                    <span>${c.player}</span>
-                    <span class="chip-min">${c.minute}</span>
+                    <span>${_esc(c.player)}</span>
+                    <span class="chip-min">${_esc(c.minute)}</span>
                   </span>
                 `).join("")}
               </div>
@@ -5749,17 +5774,17 @@ var app = window.app = Object.assign(window.app || {}, {
               <div class="fixture-penalty-badge" style="flex-direction: column; align-items: flex-start; gap: 4px;">
                 <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                   <span>🎯</span>
-                  <span>Adu Penalti: <strong>${m.penaltyHomeScore} - ${m.penaltyAwayScore}</strong></span>
-                  ${penWinnerTeam ? `<span>• Lolos: <strong>${penWinnerTeam.shortName || penWinnerTeam.name}</strong></span>` : ''}
+                  <span>Adu Penalti: <strong>${Number(m.penaltyHomeScore) || 0} - ${Number(m.penaltyAwayScore) || 0}</strong></span>
+                  ${penWinnerTeam ? `<span>• Lolos: <strong>${_esc(penWinnerTeam.shortName || penWinnerTeam.name)}</strong></span>` : ''}
                 </div>
                 ${Array.isArray(m.penaltyScorers) && m.penaltyScorers.filter(ps => ps && ps.scored !== false).length > 0 ? (() => {
-            const homePenGoals = m.penaltyScorers.filter(ps => ps && ps.scored !== false && ps.team === m.homeId).map(ps => ps.player);
-            const awayPenGoals = m.penaltyScorers.filter(ps => ps && ps.scored !== false && ps.team === m.awayId).map(ps => ps.player);
+            const homePenGoals = m.penaltyScorers.filter(ps => ps && ps.scored !== false && ps.team === m.homeId).map(ps => _esc(ps.player));
+            const awayPenGoals = m.penaltyScorers.filter(ps => ps && ps.scored !== false && ps.team === m.awayId).map(ps => _esc(ps.player));
             return `
                     <div style="font-size: 0.7rem; color: #fde68a; line-height: 1.4;">
-                      ${homePenGoals.length > 0 ? `<span><strong>${home.shortName || home.name}:</strong> ${homePenGoals.join(', ')}</span>` : ''}
+                      ${homePenGoals.length > 0 ? `<span><strong>${_esc(home.shortName || home.name)}:</strong> ${homePenGoals.join(', ')}</span>` : ''}
                       ${homePenGoals.length > 0 && awayPenGoals.length > 0 ? ' • ' : ''}
-                      ${awayPenGoals.length > 0 ? `<span><strong>${away.shortName || away.name}:</strong> ${awayPenGoals.join(', ')}</span>` : ''}
+                      ${awayPenGoals.length > 0 ? `<span><strong>${_esc(away.shortName || away.name)}:</strong> ${awayPenGoals.join(', ')}</span>` : ''}
                     </div>
                   `;
           })() : ''}
@@ -5771,17 +5796,17 @@ var app = window.app = Object.assign(window.app || {}, {
           <!-- FOOTER AKSI -->
           <div class="fixture-footer-bar">
             <span class="fixture-field-note" style="font-size: 0.72rem; color: var(--text-muted); font-weight: 600;">
-              ${this.getMatchStageName(m)}
+              ${_esc(this.getMatchStageName(m))}
             </span>
             <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-              <button class="btn btn-outline btn-sm" onclick="app.showMatchDetail('${m.id}')" style="font-size: 0.72rem; padding: 4px 10px;">
+              <button class="btn btn-outline btn-sm" data-action="open-match" data-match-id="${safeMatchId}" style="font-size: 0.72rem; padding: 4px 10px;">
                 Detail
               </button>
               ${this.isAdmin() ? `
-                <button class="btn btn-admin btn-sm" onclick="admin.openMatchEditor('${m.id}')" title="Atur Pertandingan & Jadwal" style="font-size: 0.72rem; padding: 4px 10px;">
+                <button class="btn btn-admin btn-sm" data-action="edit-match" data-match-id="${safeMatchId}" title="Atur Pertandingan & Jadwal" style="font-size: 0.72rem; padding: 4px 10px;">
                   ⚙️ Atur Laga
                 </button>
-                <button class="btn btn-primary btn-sm" onclick="admin.openQuickScore('${m.id}')" title="Input Skor & Kartu Pertandingan" style="font-size: 0.72rem; padding: 4px 10px;">
+                <button class="btn btn-primary btn-sm" data-action="quick-score" data-match-id="${safeMatchId}" title="Input Skor & Kartu Pertandingan" style="font-size: 0.72rem; padding: 4px 10px;">
                   Skor
                 </button>
               ` : ''}
@@ -5854,23 +5879,24 @@ var app = window.app = Object.assign(window.app || {}, {
         const statusInfo = row.statusInfo || { excluded: false };
         const isExcluded = Boolean(statusInfo.excluded);
         const isQualify = !isExcluded && rIdx < 2;
-        const rowClass = isExcluded ? `excluded-row status-${statusInfo.type}` : (isQualify ? 'qualify' : '');
+        const rowClass = isExcluded ? `excluded-row status-${_esc(statusInfo.type)}` : (isQualify ? 'qualify' : '');
         const badgeStyle = statusInfo.type === 'disqualified'
           ? 'background: rgba(239,68,68,0.18); color: #f87171; border: 1px solid rgba(239,68,68,0.45);'
           : 'background: rgba(245,158,11,0.18); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45);';
+        const tLogoSafe = row.team.logo ? _safeImg(row.team.logo, '') : '';
         return `
                     <tr class="${rowClass}">
-                      <td class="td-pos">${isExcluded ? `<span title="${statusInfo.badge}: ${statusInfo.reason}">${rIdx + 1}</span>` : (rIdx + 1)}</td>
-                      <td class="td-team" onclick="app.openTeamModal('${row.team.id}')" style="cursor: pointer;" title="Klik untuk lihat skuad${isExcluded ? ' • ' + statusInfo.badge + ': ' + statusInfo.reason : ''}">
-                        <span class="mini-badge${row.team.logo ? ' has-logo' : ''}" style="background: ${row.team.logo ? '#ffffff' : row.team.badgeColor}; flex-shrink: 0; ${row.team.logo ? 'padding: 3px; box-sizing: border-box; ' : ''}${isExcluded ? 'opacity: 0.6;' : ''}">
-                          ${row.team.logo ? `<img src="${row.team.logo}" style="width:100%;height:100%;object-fit:contain;display:block;" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : row.team.shortName.substring(0, 2)}
+                      <td class="td-pos">${isExcluded ? `<span title="${_esc(statusInfo.badge)}: ${_esc(statusInfo.reason)}">${rIdx + 1}</span>` : (rIdx + 1)}</td>
+                      <td class="td-team" data-action="open-team" data-team-id="${_esc(row.team.id)}" style="cursor: pointer;" title="Klik untuk lihat skuad${isExcluded ? ' • ' + _esc(statusInfo.badge) + ': ' + _esc(statusInfo.reason) : ''}">
+                        <span class="mini-badge${tLogoSafe ? ' has-logo' : ''}" style="background: ${tLogoSafe ? '#ffffff' : _safeCol(row.team.badgeColor, '#10b981')}; flex-shrink: 0; ${tLogoSafe ? 'padding: 3px; box-sizing: border-box; ' : ''}${isExcluded ? 'opacity: 0.6;' : ''}">
+                          ${tLogoSafe ? `<img src="${_esc(tLogoSafe)}" style="width:100%;height:100%;object-fit:contain;display:block;" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : _esc((row.team.shortName || '').substring(0, 2))}
                         </span>
                         <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
-                          <span style="${isExcluded ? 'text-decoration: line-through; opacity: 0.78;' : ''}">${row.team.name}</span>
+                          <span style="${isExcluded ? 'text-decoration: line-through; opacity: 0.78;' : ''}">${_esc(row.team.name)}</span>
                           ${isExcluded ? `
                             <span style="display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap;">
                               <span style="font-size:0.60rem; font-weight:800; padding:1px 6px; border-radius:99px; letter-spacing:0.3px; white-space:nowrap; ${badgeStyle}">
-                                ${statusInfo.type === 'disqualified' ? '⛔' : '🏳️'} ${statusInfo.badge}
+                                ${statusInfo.type === 'disqualified' ? '⛔' : '🏳️'} ${_esc(statusInfo.badge)}
                               </span>
                             </span>
                           ` : ''}
@@ -5893,14 +5919,14 @@ var app = window.app = Object.assign(window.app || {}, {
 
           <div class="table-legend">
             <span class="legend-dot"></span>
-            <span>Peringkat 1 & 2 melaju ke Babak 8 Besar (Perempat Final) ${g.category}</span>
+            <span>Peringkat 1 & 2 melaju ke Babak 8 Besar (Perempat Final) ${_esc(g.category)}</span>
           </div>
           ${excludedTeams.length > 0 ? `
             <div class="group-sanction-note" style="margin: 8px 12px 12px; padding: 9px 12px; border-radius: 10px; background: rgba(239, 68, 68, 0.09); border: 1px solid rgba(239, 68, 68, 0.28); font-size: 0.74rem; color: #fca5a5; line-height: 1.45;">
               ${excludedTeams.map(r => `
                 <div>
-                  <strong style="color: ${r.statusInfo.type === 'disqualified' ? '#f87171' : '#fbbf24'};">${r.statusInfo.type === 'disqualified' ? '⛔' : '🏳️'} ${r.team.name} (${r.statusInfo.badge}):</strong>
-                  ${r.statusInfo.reason}. Seluruh pertandingan tetap dihitung sesuai regulasi, namun tim ditempatkan di peringkat terbawah dan tidak lolos ke babak berikutnya.
+                  <strong style="color: ${r.statusInfo.type === 'disqualified' ? '#f87171' : '#fbbf24'};">${r.statusInfo.type === 'disqualified' ? '⛔' : '🏳️'} ${_esc(r.team.name)} (${_esc(r.statusInfo.badge)}):</strong>
+                  ${_esc(r.statusInfo.reason)}. Seluruh pertandingan tetap dihitung sesuai regulasi, namun tim ditempatkan di peringkat terbawah dan tidak lolos ke babak berikutnya.
                 </div>
               `).join("")}
             </div>
@@ -6112,13 +6138,17 @@ var app = window.app = Object.assign(window.app || {}, {
         isLive ? "is-live" : ""
       ].filter(Boolean).join(" ");
 
+      const bHomeLogo = (hasDeterminedHome && home.logo) ? _safeImg(home.logo, '') : '';
+      const bAwayLogo = (hasDeterminedAway && away.logo) ? _safeImg(away.logo, '') : '';
+      const bMatchId = _esc(m.id);
+
       return `
-        <div class="${cardClasses}" onclick="app.showMatchDetail('${m.id}')" title="Klik untuk lihat detail pertandingan ini">
+        <div class="${cardClasses}" data-action="open-match" data-match-id="${bMatchId}" title="Klik untuk lihat detail pertandingan ini">
           <div class="bracket-card-header">
-            <span class="bracket-round-label">${this.getMatchStageName(m)} (${activeCat})</span>
+            <span class="bracket-round-label">${_esc(this.getMatchStageName(m))} (${_esc(activeCat)})</span>
             <div style="display: flex; align-items: center; gap: 6px;">
               ${this.isAdmin() ? `
-                <button class="btn btn-admin btn-sm" onclick="event.stopPropagation(); admin.openMatchEditor('${m.id}')" title="Atur Jadwal Babak Ini" style="font-size: 0.68rem; padding: 2px 7px; background: rgba(245, 158, 11, 0.2); border-color: rgba(245, 158, 11, 0.4); color: #fbbf24; border-radius: 4px;">
+                <button class="btn btn-admin btn-sm" data-action="edit-match" data-stop-prop="1" data-match-id="${bMatchId}" title="Atur Jadwal Babak Ini" style="font-size: 0.68rem; padding: 2px 7px; background: rgba(245, 158, 11, 0.2); border-color: rgba(245, 158, 11, 0.4); color: #fbbf24; border-radius: 4px;">
                   📅 Atur Jadwal
                 </button>
               ` : ''}
@@ -6130,25 +6160,25 @@ var app = window.app = Object.assign(window.app || {}, {
             <!-- HOME -->
             <div class="bracket-team-line ${isHomeWinner ? 'winner' : ''}">
               <div class="bracket-team-left">
-                <div class="bracket-team-avatar${hasDeterminedHome && home.logo ? ' has-logo' : ''}" style="background: ${hasDeterminedHome && home.logo ? '#ffffff' : (hasDeterminedHome ? (home.badgeColor || '#0284c7') : '#1e293b')};${hasDeterminedHome && home.logo ? ' padding: 3px; box-sizing: border-box;' : ''}">
-                  ${hasDeterminedHome && home.logo ? `<img src="${home.logo}" alt="${homeName}" style="width:100%;height:100%;object-fit:contain;display:block;" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-size:0.75rem;font-weight:800;color:#94a3b8;">${homeSeed || (home ? (home.shortName || 'TBD').substring(0, 3) : '⏳')}</span>`}
+                <div class="bracket-team-avatar${bHomeLogo ? ' has-logo' : ''}" style="background: ${bHomeLogo ? '#ffffff' : (hasDeterminedHome ? _safeCol(home.badgeColor, '#0284c7') : '#1e293b')};${bHomeLogo ? ' padding: 3px; box-sizing: border-box;' : ''}">
+                  ${bHomeLogo ? `<img src="${_esc(bHomeLogo)}" alt="${_esc(homeName)}" style="width:100%;height:100%;object-fit:contain;display:block;" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-size:0.75rem;font-weight:800;color:#94a3b8;">${_esc(homeSeed || (home ? (home.shortName || 'TBD').substring(0, 3) : '⏳'))}</span>`}
                 </div>
-                <div class="bracket-team-name ${!hasDeterminedHome ? 'text-placeholder' : ''}" title="${homeName}">${homeName}</div>
-                ${homeSeed ? `<span class="bracket-team-seed">${homeSeed}</span>` : ''}
+                <div class="bracket-team-name ${!hasDeterminedHome ? 'text-placeholder' : ''}" title="${_esc(homeName)}">${_esc(homeName)}</div>
+                ${homeSeed ? `<span class="bracket-team-seed">${_esc(homeSeed)}</span>` : ''}
               </div>
-              <div class="bracket-score-val">${homeScore}</div>
+              <div class="bracket-score-val">${_esc(homeScore)}</div>
             </div>
 
             <!-- AWAY -->
             <div class="bracket-team-line ${isAwayWinner ? 'winner' : ''}">
               <div class="bracket-team-left">
-                <div class="bracket-team-avatar${hasDeterminedAway && away.logo ? ' has-logo' : ''}" style="background: ${hasDeterminedAway && away.logo ? '#ffffff' : (hasDeterminedAway ? (away.badgeColor || '#0284c7') : '#1e293b')};${hasDeterminedAway && away.logo ? ' padding: 3px; box-sizing: border-box;' : ''}">
-                  ${hasDeterminedAway && away.logo ? `<img src="${away.logo}" alt="${awayName}" style="width:100%;height:100%;object-fit:contain;display:block;" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-size:0.75rem;font-weight:800;color:#94a3b8;">${awaySeed || (away ? (away.shortName || 'TBD').substring(0, 3) : '⏳')}</span>`}
+                <div class="bracket-team-avatar${bAwayLogo ? ' has-logo' : ''}" style="background: ${bAwayLogo ? '#ffffff' : (hasDeterminedAway ? _safeCol(away.badgeColor, '#0284c7') : '#1e293b')};${bAwayLogo ? ' padding: 3px; box-sizing: border-box;' : ''}">
+                  ${bAwayLogo ? `<img src="${_esc(bAwayLogo)}" alt="${_esc(awayName)}" style="width:100%;height:100%;object-fit:contain;display:block;" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-size:0.75rem;font-weight:800;color:#94a3b8;">${_esc(awaySeed || (away ? (away.shortName || 'TBD').substring(0, 3) : '⏳'))}</span>`}
                 </div>
-                <div class="bracket-team-name ${!hasDeterminedAway ? 'text-placeholder' : ''}" title="${awayName}">${awayName}</div>
-                ${awaySeed ? `<span class="bracket-team-seed">${awaySeed}</span>` : ''}
+                <div class="bracket-team-name ${!hasDeterminedAway ? 'text-placeholder' : ''}" title="${_esc(awayName)}">${_esc(awayName)}</div>
+                ${awaySeed ? `<span class="bracket-team-seed">${_esc(awaySeed)}</span>` : ''}
               </div>
-              <div class="bracket-score-val">${awayScore}</div>
+              <div class="bracket-score-val">${_esc(awayScore)}</div>
             </div>
           </div>
         </div>
@@ -6606,10 +6636,10 @@ var app = window.app = Object.assign(window.app || {}, {
       if (qLower) {
         infoBar.style.display = "flex";
         infoBar.innerHTML = `
-          <span>🔎 Hasil pencarian "<strong>${safeQ}</strong>" di <strong>${catLabel}</strong>: <strong>${teamsToRender.length}</strong> tim &amp; <strong>${matchedPlayerEntries.length}</strong> pemain cocok.</span>
+          <span>🔎 Hasil pencarian "<strong>${safeQ}</strong>" di <strong>${_esc(catLabel)}</strong>: <strong>${teamsToRender.length}</strong> tim &amp; <strong>${matchedPlayerEntries.length}</strong> pemain cocok.</span>
           ${otherCatMatchCount > 0 ? `
-            <button type="button" class="teams-switch-cat-btn" onclick="app.setCategory('${otherCat}')">
-              Lihat ${otherCatMatchCount} hasil di Kelas ${otherCat} →
+            <button type="button" class="teams-switch-cat-btn" data-action="set-category" data-cat="${_esc(otherCat)}">
+              Lihat ${otherCatMatchCount} hasil di Kelas ${_esc(otherCat)} →
             </button>
           ` : ''}
         `;
@@ -6631,17 +6661,16 @@ var app = window.app = Object.assign(window.app || {}, {
           </div>
           <div class="player-search-grid">
             ${visiblePlayers.map(({ team: t, player: p }) => {
-          const pName = typeof Security !== "undefined" ? Security.sanitize(p.name || "Pemain") : (p.name || "Pemain");
-          const pPos = typeof Security !== "undefined" ? Security.sanitize(p.pos || "Pemain") : (p.pos || "Pemain");
-          const tName = typeof Security !== "undefined" ? Security.sanitize(t.name || "") : (t.name || "");
+          const pName = _esc(p.name || "Pemain");
+          const pPos = _esc(p.pos || "Pemain");
+          const tName = _esc(t.name || "");
           const playerKey = p.id || p.no || p.name;
-          const detailUrl = `/daftar-tim/detail-tim/${encodeURIComponent(t.id)}/detail-pemain/${encodeURIComponent(playerKey)}`;
           return `
-                <div class="player-search-card" onclick="app.navigateTo('${detailUrl}', 'player-detail', { teamId: '${t.id}', playerId: '${encodeURIComponent(playerKey)}' })" title="Klik untuk lihat profil ${pName}">
-                  <div class="player-search-num" style="background: ${t.badgeColor || '#0284c7'};">#${p.no || '-'}</div>
+                <div class="player-search-card" data-action="nav-player" data-team-id="${_esc(t.id)}" data-player-id="${_esc(playerKey)}" title="Klik untuk lihat profil ${pName}">
+                  <div class="player-search-num" style="background: ${_safeCol(t.badgeColor, '#0284c7')};">#${_esc(p.no || '-')}</div>
                   <div class="player-search-meta">
                     <div class="player-search-name">${pName}</div>
-                    <div class="player-search-sub">${pPos} • ${tName}${t.group && t.group !== '-' ? ` (Grup ${t.group})` : ''}</div>
+                    <div class="player-search-sub">${pPos} • ${tName}${t.group && t.group !== '-' ? ` (Grup ${_esc(t.group)})` : ''}</div>
                   </div>
                   <span style="color:#94a3b8; font-size:0.8rem;">➔</span>
                 </div>
@@ -6663,12 +6692,12 @@ var app = window.app = Object.assign(window.app || {}, {
             Tidak ada tim atau pemain yang cocok dengan "${safeQ}"
           </div>
           <div style="font-size: 0.8rem; margin-bottom: 14px;">
-            Coba kata kunci lain (nama sekolah, kota, pelatih, atau nama/nomor pemain) pada kategori ${catLabel}.
+            Coba kata kunci lain (nama sekolah, kota, pelatih, atau nama/nomor pemain) pada kategori ${_esc(catLabel)}.
           </div>
           <div style="display: flex; justify-content: center; gap: 10px; flex-wrap: wrap;">
             ${otherCatMatchCount > 0 ? `
-              <button type="button" class="teams-switch-cat-btn" onclick="app.setCategory('${otherCat}')">
-                🔄 Cari di Kelas ${otherCat} (${otherCatMatchCount} ditemukan)
+              <button type="button" class="teams-switch-cat-btn" data-action="set-category" data-cat="${_esc(otherCat)}">
+                🔄 Cari di Kelas ${_esc(otherCat)} (${otherCatMatchCount} ditemukan)
               </button>
             ` : ''}
             <button type="button" class="btn btn-outline btn-sm" onclick="app.clearTeamsSearch()" style="border-radius: 999px; padding: 5px 14px;">
@@ -6692,57 +6721,60 @@ var app = window.app = Object.assign(window.app || {}, {
       const statusInfo = (this.store && typeof this.store.getTeamTournamentStatus === 'function')
         ? this.store.getTeamTournamentStatus(t)
         : { excluded: false };
-      const waLink = this.getWhatsAppUrl(off.phone || "", `Halo Official ${tName}, informasi ACC 2026`);
       const swipeClass = idx % 2 === 1 ? 'scroll-reveal reveal-right' : 'scroll-reveal';
+      const tIdEsc = _esc(t.id);
+      const tLogoSafe = t.logo ? _safeImg(t.logo, '') : '';
+      const coachPhotoSafe = off.coachPhoto ? _safeImg(off.coachPhoto, '') : '';
+      const badgeBg = _safeCol(t.badgeColor, '#0284c7');
 
       return `
-        <div class="school-card ${swipeClass}" onclick="app.navigateTo('/daftar-tim/detail-tim/${t.id}', 'team-detail', { teamId: '${t.id}' })" style="cursor: pointer; ${statusInfo.excluded ? 'border-color: rgba(239,68,68,0.35);' : ''}">
-          ${t.logo ? `<div class="school-card-watermark" style="background-image: url('${t.logo}');"></div>` : ''}
-          <div class="school-card-banner" style="background: linear-gradient(135deg, ${t.badgeColor || '#0284c7'}, #0f172a);">
+        <div class="school-card ${swipeClass}" data-action="nav-team" data-team-id="${tIdEsc}" style="cursor: pointer; ${statusInfo.excluded ? 'border-color: rgba(239,68,68,0.35);' : ''}">
+          ${tLogoSafe ? `<div class="school-card-watermark" style="background-image: url('${_esc(tLogoSafe.replace(/'/g, "\\'"))}');"></div>` : ''}
+          <div class="school-card-banner" style="background: linear-gradient(135deg, ${badgeBg}, #0f172a);">
             <span class="group-tag-corner">
-              ${(t.category || 'SMP') === 'SD' ? '🎒 SD' : '🏆 SMP'} • ${t.group && t.group !== '-' ? 'GRUP ' + t.group : 'Belum Diundi'}
+              ${(t.category || 'SMP') === 'SD' ? '🎒 SD' : '🏆 SMP'} • ${t.group && t.group !== '-' ? 'GRUP ' + _esc(t.group) : 'Belum Diundi'}
             </span>
           </div>
 
           <div class="school-card-body">
-            <div class="school-avatar${t.logo ? ' has-logo' : ''}" style="${t.logo ? 'background: #ffffff;' : `background: ${t.badgeColor || '#0284c7'};`}">
-              ${t.logo ? `<img src="${t.logo}" class="team-logo-img" alt="${tName}" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : tShort.substring(0, 3)}
+            <div class="school-avatar${tLogoSafe ? ' has-logo' : ''}" style="${tLogoSafe ? 'background: #ffffff;' : `background: ${badgeBg};`}">
+              ${tLogoSafe ? `<img src="${_esc(tLogoSafe)}" class="team-logo-img" alt="${_esc(tName)}" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : _esc(tShort.substring(0, 3))}
             </div>
 
-            <div class="school-card-name">${tName}</div>
-            <div class="school-card-city">📍 ${t.city || '-'}</div>
+            <div class="school-card-name">${_esc(tName)}</div>
+            <div class="school-card-city">📍 ${_esc(t.city || '-')}</div>
             ${statusInfo.excluded ? `
               <div style="margin: 6px auto 2px; display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 99px; font-size: 0.68rem; font-weight: 800; ${statusInfo.type === 'disqualified' ? 'background: rgba(239,68,68,0.18); color: #f87171; border: 1px solid rgba(239,68,68,0.45);' : 'background: rgba(245,158,11,0.18); color: #fbbf24; border: 1px solid rgba(245,158,11,0.45);'}">
-                ${statusInfo.type === 'disqualified' ? '⛔' : '🏳️'} ${statusInfo.badge} • ${statusInfo.reason}
+                ${statusInfo.type === 'disqualified' ? '⛔' : '🏳️'} ${_esc(statusInfo.badge)} • ${_esc(statusInfo.reason)}
               </div>
             ` : ''}
             ${matchedPlayers.length > 0 ? `
               <div class="team-matched-players-pill">
-                ⚽ <strong>Pemain cocok:</strong> ${matchedPlayers.slice(0, 4).map(p => `#${p.no || '-'} ${typeof Security !== 'undefined' ? Security.sanitize(p.name || '') : (p.name || '')}`).join(', ')}${matchedPlayers.length > 4 ? ` (+${matchedPlayers.length - 4} lainnya)` : ''}
+                ⚽ <strong>Pemain cocok:</strong> ${matchedPlayers.slice(0, 4).map(p => `#${_esc(p.no || '-')} ${_esc(p.name || '')}`).join(', ')}${matchedPlayers.length > 4 ? ` (+${matchedPlayers.length - 4} lainnya)` : ''}
               </div>
             ` : ''}
 
             <div class="official-info-box">
               <div class="official-row" style="align-items: center; gap: 8px;">
                 <div style="display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1;">
-                  ${off.coachPhoto ? `<img src="${off.coachPhoto}" alt="Foto Pelatih" style="width: 22px; height: 22px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--accent-gold); flex-shrink: 0;">` : '<span>👔</span>'}
+                  ${coachPhotoSafe ? `<img src="${_esc(coachPhotoSafe)}" alt="Foto Pelatih" style="width: 22px; height: 22px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--accent-gold); flex-shrink: 0;">` : '<span>👔</span>'}
                   <span style="font-size: 0.72rem; color: #94a3b8; white-space: nowrap;">Pelatih / Asisten:</span>
                 </div>
-                <strong style="color: #f8fafc; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 58%; text-align: right;" title="${off.coach || off.manager || ''}">${off.coach && off.manager && off.coach !== off.manager ? `${off.coach} / ${off.manager}` : (off.coach || off.manager || '-')}</strong>
+                <strong style="color: #f8fafc; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 58%; text-align: right;" title="${_esc(off.coach || off.manager || '')}">${off.coach && off.manager && off.coach !== off.manager ? `${_esc(off.coach)} / ${_esc(off.manager)}` : _esc(off.coach || off.manager || '-')}</strong>
               </div>
               <div class="official-row">
                 <span style="color: #94a3b8;">🎽 Jersey:</span>
-                <strong style="font-size: 0.72rem; color: #f8fafc;">${off.jerseyHome || '-'}</strong>
+                <strong style="font-size: 0.72rem; color: #f8fafc;">${_esc(off.jerseyHome || '-')}</strong>
               </div>
             </div>
 
-            <div class="school-card-footer" onclick="event.stopPropagation();">
+            <div class="school-card-footer" data-stop-prop="1">
               <span class="roster-count">👥 ${tPlayers.length} Pemain</span>
               <div style="display: flex; gap: 6px; align-items: center;">
-                <button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation(); app.navigateTo('/daftar-tim/detail-tim/${t.id}', 'team-detail', { teamId: '${t.id}' })" style="font-size: 0.72rem; padding: 4px 10px; font-weight: 700; border-radius: 99px; background: linear-gradient(135deg, #f59e0b, #d97706); border: none; color: #ffffff;">
+                <button type="button" class="btn btn-primary btn-sm" data-action="nav-team" data-stop-prop="1" data-team-id="${tIdEsc}" style="font-size: 0.72rem; padding: 4px 10px; font-weight: 700; border-radius: 99px; background: linear-gradient(135deg, #f59e0b, #d97706); border: none; color: #ffffff;">
                   🔍 Profil & Skuad
                 </button>
-                ${isPanitia ? `<button type="button" class="btn btn-outline btn-sm" onclick="event.stopPropagation(); admin.openTeamEditorModal('${t.id}')" title="Edit Data Tim & Pemain" style="font-size: 0.72rem; padding: 3px 8px; border-color: var(--primary); color: var(--primary); font-weight: 600;">✏️ Edit</button>` : ''}
+                ${isPanitia ? `<button type="button" class="btn btn-outline btn-sm" data-action="edit-team" data-stop-prop="1" data-team-id="${tIdEsc}" title="Edit Data Tim & Pemain" style="font-size: 0.72rem; padding: 3px 8px; border-color: var(--primary); color: var(--primary); font-weight: 600;">✏️ Edit</button>` : ''}
               </div>
             </div>
           </div>
@@ -6784,17 +6816,17 @@ var app = window.app = Object.assign(window.app || {}, {
     const totalYellow = discRecords.reduce((sum, r) => sum + (r.yellowCount || 0), 0);
     const totalRed = discRecords.reduce((sum, r) => sum + (r.redCount || 0), 0);
 
-    const safeImg = (src) => src || "assets/acc_logo.png";
+    const safeImg = (src) => _safeImg(src, "assets/acc_logo.png");
 
     const card1 = topScorer ? `
       <div class="stats-summary-card ${this.currentStatsTab === 'scorers' ? 'active' : ''}" onclick="app.setStatsTab('scorers')">
-        <img src="${safeImg(topScorer.photo)}" alt="${topScorer.playerName}" class="stats-summary-avatar" onerror="this.onerror=null; this.src='assets/acc_logo.png'">
+        <img src="${_esc(safeImg(topScorer.photo))}" alt="${_esc(topScorer.playerName)}" class="stats-summary-avatar" onerror="this.onerror=null; this.src='assets/acc_logo.png'">
         <div class="stats-summary-info">
           <div class="stats-summary-kicker">👑 TOP SKOR</div>
-          <div class="stats-summary-name" title="${topScorer.playerName}">${topScorer.playerName}</div>
-          <div class="stats-summary-sub">${topScorer.teamName}</div>
+          <div class="stats-summary-name" title="${_esc(topScorer.playerName)}">${_esc(topScorer.playerName)}</div>
+          <div class="stats-summary-sub">${_esc(topScorer.teamName)}</div>
         </div>
-        <div class="stats-summary-value text-gold">${topScorer.goals}<span class="stats-summary-unit">Gol</span></div>
+        <div class="stats-summary-value text-gold">${Number(topScorer.goals) || 0}<span class="stats-summary-unit">Gol</span></div>
       </div>
     ` : `
       <div class="stats-summary-card ${this.currentStatsTab === 'scorers' ? 'active' : ''}" onclick="app.setStatsTab('scorers')">
@@ -6852,7 +6884,7 @@ var app = window.app = Object.assign(window.app || {}, {
       c.classList.remove("active");
     });
 
-    const safeImg = (src) => src || "assets/acc_logo.png";
+    const safeImg = (src) => _safeImg(src, "assets/acc_logo.png");
 
     if (tab === "scorers") {
       if (badgeEl) {
@@ -6890,37 +6922,37 @@ var app = window.app = Object.assign(window.app || {}, {
         else if (idx === 1) rankHtml = `<span class="stats-medal-badge silver" title="Peringkat 2">🥈 2</span>`;
         else if (idx === 2) rankHtml = `<span class="stats-medal-badge bronze" title="Peringkat 3">🥉 3</span>`;
 
-        const pRating = this.calculatePlayerRating(s);
+        const pRating = _esc(this.calculatePlayerRating(s));
         const pTarget = s.playerNo || s.playerName;
 
         return `
-          <tr class="stats-clickable-row" onclick="app.openPlayerDetailPage('${s.teamId}', '${encodeURIComponent(pTarget)}')">
+          <tr class="stats-clickable-row" data-action="open-player" data-team-id="${_esc(s.teamId)}" data-player-id="${_esc(pTarget)}">
             <td style="text-align: center; vertical-align: middle;">${rankHtml}</td>
             <td style="text-align: left; vertical-align: middle;">
               <div class="stats-player-cell">
-                <img src="${safeImg(s.photo)}" alt="${s.playerName}" class="stats-player-avatar" onerror="this.onerror=null; this.src='assets/acc_logo.png'">
+                <img src="${_esc(safeImg(s.photo))}" alt="${_esc(s.playerName)}" class="stats-player-avatar" onerror="this.onerror=null; this.src='assets/acc_logo.png'">
                 <div class="stats-player-meta">
                   <div class="stats-player-name-row">
-                    <strong class="stats-player-name">${s.playerName}</strong>
-                    <span class="stats-jersey-no">(#${s.playerNo})</span>
+                    <strong class="stats-player-name">${_esc(s.playerName)}</strong>
+                    <span class="stats-jersey-no">(#${_esc(s.playerNo)})</span>
                   </div>
                   <div class="stats-player-sub-row">
-                    <span class="stats-mobile-team">${s.teamName}</span>
+                    <span class="stats-mobile-team">${_esc(s.teamName)}</span>
                     <span class="stats-dot-sep">•</span>
-                    <span class="stats-pos-pill">${s.pos || 'Flank'}</span>
+                    <span class="stats-pos-pill">${_esc(s.pos || 'Flank')}</span>
                     <span class="stats-rating-pill">⭐ ${pRating}</span>
                   </div>
                 </div>
               </div>
             </td>
             <td class="col-secondary" style="text-align: left; vertical-align: middle; color: #e2e8f0; font-weight: 600;">
-              ${s.teamName}
+              ${_esc(s.teamName)}
             </td>
             <td class="col-secondary" style="text-align: center; vertical-align: middle;">
-              <span class="stats-pos-pill">${s.pos || 'Pemain'}</span>
+              <span class="stats-pos-pill">${_esc(s.pos || 'Pemain')}</span>
             </td>
             <td style="text-align: center; vertical-align: middle;">
-              <span class="stats-metric-pill metric-gold">${s.goals}</span>
+              <span class="stats-metric-pill metric-gold">${Number(s.goals) || 0}</span>
             </td>
           </tr>
         `;
@@ -6960,43 +6992,44 @@ var app = window.app = Object.assign(window.app || {}, {
       tableBody.innerHTML = records.map((r, idx) => {
         const pTarget = r.playerNo || r.playerName;
         const waMsgText = `⚠️ PEMBERITAHUAN DISIPLIN PANITIA ACC 2026:\nPemain an. ${r.playerName} (#${r.playerNo}) dari tim *${r.teamName}* telah menerima ${r.yellowCount} Kartu Kuning.\nStatus: *${r.status}*${r.actionNote ? ` (${r.actionNote})` : ''}.\nHarap official memperhatikan demi kelancaran turnamen.`;
-        const waUrl = this.getWhatsAppUrl(r.managerPhone, waMsgText);
+        const rawWaUrl = this.getWhatsAppUrl(r.managerPhone, waMsgText);
+        const waUrl = /^https:\/\//i.test(rawWaUrl) ? _esc(rawWaUrl) : '#';
         const badgeClass = r.statusType === 'danger' || r.statusType === 'warning' ? 'suspension-badge' : 'safe-badge';
 
         return `
-          <tr class="stats-clickable-row" onclick="app.openPlayerDetailPage('${r.teamId}', '${encodeURIComponent(pTarget)}')">
+          <tr class="stats-clickable-row" data-action="open-player" data-team-id="${_esc(r.teamId)}" data-player-id="${_esc(pTarget)}">
             <td style="text-align: center; vertical-align: middle;">
               <span class="stats-pos-num">${idx + 1}</span>
             </td>
             <td style="text-align: left; vertical-align: middle;">
               <div class="stats-player-cell">
-                <img src="${safeImg(r.photo)}" alt="${r.playerName}" class="stats-player-avatar" onerror="this.onerror=null; this.src='assets/acc_logo.png'">
+                <img src="${_esc(safeImg(r.photo))}" alt="${_esc(r.playerName)}" class="stats-player-avatar" onerror="this.onerror=null; this.src='assets/acc_logo.png'">
                 <div class="stats-player-meta">
                   <div class="stats-player-name-row">
-                    <strong class="stats-player-name">${r.playerName}</strong>
-                    <span class="stats-jersey-no">(#${r.playerNo})</span>
+                    <strong class="stats-player-name">${_esc(r.playerName)}</strong>
+                    <span class="stats-jersey-no">(#${_esc(r.playerNo)})</span>
                   </div>
                   <div class="stats-player-sub-row">
-                    <span class="stats-mobile-team">${r.teamName}</span>
+                    <span class="stats-mobile-team">${_esc(r.teamName)}</span>
                     <span class="stats-dot-sep">•</span>
-                    <span class="stats-pos-pill">${r.pos || 'Pemain'}</span>
+                    <span class="stats-pos-pill">${_esc(r.pos || 'Pemain')}</span>
                   </div>
                 </div>
               </div>
             </td>
             <td class="col-secondary" style="text-align: left; vertical-align: middle; color: #e2e8f0; font-weight: 600;">
-              ${r.teamName}
+              ${_esc(r.teamName)}
             </td>
             <td style="text-align: center; vertical-align: middle;">
-              <span class="stats-metric-pill metric-yellow">🟨 ${r.yellowCount}</span>
+              <span class="stats-metric-pill metric-yellow">🟨 ${Number(r.yellowCount) || 0}</span>
             </td>
             <td style="text-align: center; vertical-align: middle;">
-              <span class="${badgeClass}">${r.status}</span>
-              ${r.actionNote ? `<div style="font-size: 0.68rem; color: #94a3b8; margin-top: 2px;">${r.actionNote}</div>` : ''}
+              <span class="${badgeClass}">${_esc(r.status)}</span>
+              ${r.actionNote ? `<div style="font-size: 0.68rem; color: #94a3b8; margin-top: 2px;">${_esc(r.actionNote)}</div>` : ''}
             </td>
             <td style="text-align: center; vertical-align: middle;">
               ${r.managerPhone ? `
-                <a href="${waUrl}" target="_blank" onclick="event.stopPropagation();" class="stats-row-action" title="Kirim Pesan Resmi ke Official Tim">
+                <a href="${waUrl}" target="_blank" rel="noopener noreferrer" data-stop-prop="1" class="stats-row-action" title="Kirim Pesan Resmi ke Official Tim">
                   📲 WA
                 </a>
               ` : `<span style="color: #64748b; font-size: 0.75rem;">-</span>`}
@@ -7039,42 +7072,43 @@ var app = window.app = Object.assign(window.app || {}, {
       tableBody.innerHTML = records.map((r, idx) => {
         const pTarget = r.playerNo || r.playerName;
         const waMsgText = `⚠️ PEMBERITAHUAN SANKSI DISIPLIN RESMI ACC 2026:\nPemain an. ${r.playerName} (#${r.playerNo}) dari tim *${r.teamName}* telah menerima Kartu Merah Langsung / 2 Kartu Kuning.\nStatus: *${r.status}*${r.actionNote ? ` (${r.actionNote})` : ''}.\nHarap official tim memastikan pemain yang bersangkutan mematuhi sanksi larangan bertanding.`;
-        const waUrl = this.getWhatsAppUrl(r.managerPhone, waMsgText);
+        const rawWaUrl = this.getWhatsAppUrl(r.managerPhone, waMsgText);
+        const waUrl = /^https:\/\//i.test(rawWaUrl) ? _esc(rawWaUrl) : '#';
 
         return `
-          <tr class="stats-clickable-row" onclick="app.openPlayerDetailPage('${r.teamId}', '${encodeURIComponent(pTarget)}')">
+          <tr class="stats-clickable-row" data-action="open-player" data-team-id="${_esc(r.teamId)}" data-player-id="${_esc(pTarget)}">
             <td style="text-align: center; vertical-align: middle;">
               <span class="stats-pos-num">${idx + 1}</span>
             </td>
             <td style="text-align: left; vertical-align: middle;">
               <div class="stats-player-cell">
-                <img src="${safeImg(r.photo)}" alt="${r.playerName}" class="stats-player-avatar" onerror="this.onerror=null; this.src='assets/acc_logo.png'">
+                <img src="${_esc(safeImg(r.photo))}" alt="${_esc(r.playerName)}" class="stats-player-avatar" onerror="this.onerror=null; this.src='assets/acc_logo.png'">
                 <div class="stats-player-meta">
                   <div class="stats-player-name-row">
-                    <strong class="stats-player-name">${r.playerName}</strong>
-                    <span class="stats-jersey-no">(#${r.playerNo})</span>
+                    <strong class="stats-player-name">${_esc(r.playerName)}</strong>
+                    <span class="stats-jersey-no">(#${_esc(r.playerNo)})</span>
                   </div>
                   <div class="stats-player-sub-row">
-                    <span class="stats-mobile-team">${r.teamName}</span>
+                    <span class="stats-mobile-team">${_esc(r.teamName)}</span>
                     <span class="stats-dot-sep">•</span>
-                    <span class="stats-pos-pill">${r.pos || 'Pemain'}</span>
+                    <span class="stats-pos-pill">${_esc(r.pos || 'Pemain')}</span>
                   </div>
                 </div>
               </div>
             </td>
             <td class="col-secondary" style="text-align: left; vertical-align: middle; color: #e2e8f0; font-weight: 600;">
-              ${r.teamName}
+              ${_esc(r.teamName)}
             </td>
             <td style="text-align: center; vertical-align: middle;">
-              <span class="stats-metric-pill metric-red">🟥 ${r.redCount}</span>
+              <span class="stats-metric-pill metric-red">🟥 ${Number(r.redCount) || 0}</span>
             </td>
             <td style="text-align: center; vertical-align: middle;">
-              <span class="suspension-badge">${r.status}</span>
-              ${r.actionNote ? `<div style="font-size: 0.68rem; color: #94a3b8; margin-top: 2px;">${r.actionNote}</div>` : ''}
+              <span class="suspension-badge">${_esc(r.status)}</span>
+              ${r.actionNote ? `<div style="font-size: 0.68rem; color: #94a3b8; margin-top: 2px;">${_esc(r.actionNote)}</div>` : ''}
             </td>
             <td style="text-align: center; vertical-align: middle;">
               ${r.managerPhone ? `
-                <a href="${waUrl}" target="_blank" onclick="event.stopPropagation();" class="stats-row-action" title="Kirim Pesan Resmi ke Official Tim">
+                <a href="${waUrl}" target="_blank" rel="noopener noreferrer" data-stop-prop="1" class="stats-row-action" title="Kirim Pesan Resmi ke Official Tim">
                   📲 WA
                 </a>
               ` : `<span style="color: #64748b; font-size: 0.75rem;">-</span>`}
@@ -7195,11 +7229,11 @@ var app = window.app = Object.assign(window.app || {}, {
           if (parts.length >= 2) {
             bodyHtml += `
               <div class="juknis-timeline-item">
-                <div class="juknis-timeline-date">${parts[0]}</div>
-                <div class="juknis-timeline-desc">${parts[1]}</div>
+                <div class="juknis-timeline-date">${_esc(parts[0])}</div>
+                <div class="juknis-timeline-desc">${_esc(parts[1])}</div>
               </div>`;
           } else {
-            bodyHtml += `<div class="juknis-timeline-item"><div class="juknis-timeline-desc">${clean}</div></div>`;
+            bodyHtml += `<div class="juknis-timeline-item"><div class="juknis-timeline-desc">${_esc(clean)}</div></div>`;
           }
         });
         bodyHtml += '</div>';
@@ -7255,13 +7289,13 @@ var app = window.app = Object.assign(window.app || {}, {
             bodyHtml += `
               <div class="juknis-callout ${calloutClass}">
                 <span class="callout-icon">⚠️</span>
-                <div>${clean}</div>
+                <div>${_esc(clean)}</div>
               </div>`;
           } else {
             bodyHtml += `
               <div class="juknis-point-item">
                 <span class="point-dot">•</span>
-                <div class="point-text">${clean}</div>
+                <div class="point-text">${_esc(clean)}</div>
               </div>`;
           }
         });
@@ -7328,7 +7362,7 @@ var app = window.app = Object.assign(window.app || {}, {
           bodyHtml += `
             <div class="juknis-point-item">
               <span class="point-dot">•</span>
-              <div class="point-text">${clean}</div>
+              <div class="point-text">${_esc(clean)}</div>
             </div>`;
         });
         bodyHtml += '</div>';
@@ -7351,7 +7385,7 @@ var app = window.app = Object.assign(window.app || {}, {
           bodyHtml += `
             <div class="juknis-point-item">
               <span class="point-dot">•</span>
-              <div class="point-text">${clean}</div>
+              <div class="point-text">${_esc(clean)}</div>
             </div>`;
         });
         bodyHtml += `</div>
@@ -7393,7 +7427,7 @@ var app = window.app = Object.assign(window.app || {}, {
           bodyHtml += `
             <div class="juknis-point-item">
               <span class="point-dot">•</span>
-              <div class="point-text">${clean}</div>
+              <div class="point-text">${_esc(clean)}</div>
             </div>`;
         });
         bodyHtml += '</div>';
@@ -7421,7 +7455,7 @@ var app = window.app = Object.assign(window.app || {}, {
             bodyHtml += `
               <div class="juknis-point-item">
                 <span class="point-dot">•</span>
-                <div class="point-text">${clean}</div>
+                <div class="point-text">${_esc(clean)}</div>
               </div>`;
           }
         });
@@ -7429,12 +7463,12 @@ var app = window.app = Object.assign(window.app || {}, {
       }
 
       html += `
-        <div class="juknis-chapter-card is-revealed" id="juknisChap_${letter}" data-letter="${letter}">
+        <div class="juknis-chapter-card is-revealed" id="juknisChap_${_esc(letter)}" data-letter="${_esc(letter)}">
           <div class="juknis-chapter-header">
-            <div class="juknis-chapter-badge">${letter}</div>
+            <div class="juknis-chapter-badge">${_esc(letter)}</div>
             <div class="juknis-chapter-meta">
-              <div class="juknis-chapter-cat">${meta.icon} ${meta.cat}</div>
-              <h3 class="juknis-chapter-title">${title}</h3>
+              <div class="juknis-chapter-cat">${meta.icon} ${_esc(meta.cat)}</div>
+              <h3 class="juknis-chapter-title">${_esc(title)}</h3>
             </div>
           </div>
           <div class="juknis-chapter-body">
@@ -7837,8 +7871,9 @@ var app = window.app = Object.assign(window.app || {}, {
         const last = state.history[state.history.length - 1];
         const lastTeam = this.getDrawCategoryTeams(cat).find(t => t.id === last.teamId);
         if (reelBadge) {
-          reelBadge.style.background = (lastTeam && lastTeam.badgeColor) || "#f59e0b";
-          reelBadge.innerHTML = (lastTeam && lastTeam.logo) ? `<img src="${lastTeam.logo}" alt="${last.teamName}">` : (lastTeam && lastTeam.shortName ? lastTeam.shortName.substring(0, 2) : "⚽");
+          reelBadge.style.background = _safeCol(lastTeam && lastTeam.badgeColor, "#f59e0b");
+          const lLogo = (lastTeam && lastTeam.logo) ? _safeImg(lastTeam.logo, '') : '';
+          reelBadge.innerHTML = lLogo ? `<img src="${_esc(lLogo)}" alt="${_esc(last.teamName)}">` : _esc((lastTeam && lastTeam.shortName ? lastTeam.shortName.substring(0, 2) : "⚽"));
         }
         if (reelName) reelName.textContent = last.teamName;
         if (reelSub) reelSub.textContent = `Terundi di Grup ${last.group} (Slot ${last.slot}) • ${undrawn.length} Tim Tersisa`;
@@ -7908,7 +7943,7 @@ var app = window.app = Object.assign(window.app || {}, {
       // KONDISI 2: SESUDAH DI-DRAW PANITIA (HASIL RESMI SAH)
       // ========================================================
       if (heroKicker) heroKicker.textContent = "HASIL RESMI TELAH DISAHKAN";
-      if (heroTitle) heroTitle.innerHTML = `Hasil Resmi Drawing Grup <span class="gradient-text-gold">${catLabel}</span>`;
+      if (heroTitle) heroTitle.innerHTML = `Hasil Resmi Drawing Grup <span class="gradient-text-gold">${_esc(catLabel)}</span>`;
       if (heroDesc) heroDesc.textContent = `Seluruh 16 tim telah selesai diundi secara sah ke dalam 4 grup (Grup A, B, C, & D) untuk turnamen Al-Fayyadh Champions Cup 2026.`;
 
       let groupsHtml = "";
@@ -7934,21 +7969,22 @@ var app = window.app = Object.assign(window.app || {}, {
           const t = groupTeams.find(item => item.slot === slot) || groupTeams[slot - 1];
           if (t) {
             const teamObj = (t.teamId && this.store && typeof this.store.getTeam === "function") ? this.store.getTeam(t.teamId) : null;
-            const logoSrc = t.logo || (teamObj && teamObj.logo) || "";
+            const rawLogoSrc = t.logo || (teamObj && teamObj.logo) || "";
+            const logoSrc = rawLogoSrc ? _safeImg(rawLogoSrc, '') : '';
             const instansi = (teamObj && teamObj.instansi) || t.instansi || "";
             const avatarHtml = logoSrc
-              ? `<img src="${logoSrc}" alt="${t.name}" class="draw-user-team-logo" width="28" height="28" loading="lazy" decoding="async">`
-              : `<span class="draw-user-team-abbr">${(t.shortName || t.name).substring(0, 2).toUpperCase()}</span>`;
+              ? `<img src="${_esc(logoSrc)}" alt="${_esc(t.name)}" class="draw-user-team-logo" width="28" height="28" loading="lazy" decoding="async">`
+              : `<span class="draw-user-team-abbr">${_esc((t.shortName || t.name || '').substring(0, 2).toUpperCase())}</span>`;
 
             teamsListHtml += `
-              <div class="draw-user-slot-row" onclick="app.navigateTo('/daftar-tim/detail-tim/${t.teamId || ''}', 'team-detail', { teamId: '${t.teamId || ''}' })" title="Klik untuk lihat profil tim ${t.name}">
-                <div class="draw-user-slot-badge">${g}${slot}</div>
-                <div class="draw-user-team-avatar" style="background: ${t.badgeColor || '#0284c7'};">
+              <div class="draw-user-slot-row" data-action="nav-team" data-team-id="${_esc(t.teamId || '')}" title="Klik untuk lihat profil tim ${_esc(t.name)}">
+                <div class="draw-user-slot-badge">${_esc(g)}${slot}</div>
+                <div class="draw-user-team-avatar" style="background: ${_safeCol(t.badgeColor, '#0284c7')};">
                   ${avatarHtml}
                 </div>
                 <div class="draw-user-team-meta">
-                  <div class="draw-user-team-name">${t.name}</div>
-                  <div class="draw-user-team-instansi">🏫 ${instansi || 'Sulawesi Selatan'}</div>
+                  <div class="draw-user-team-name">${_esc(t.name)}</div>
+                  <div class="draw-user-team-instansi">🏫 ${_esc(instansi || 'Sulawesi Selatan')}</div>
                 </div>
                 <div class="draw-user-slot-verified" title="Terundi sah">✓ Sah</div>
               </div>
@@ -8025,7 +8061,7 @@ var app = window.app = Object.assign(window.app || {}, {
       // KONDISI 1: SEBELUM DI-DRAW PANITIA (MENUNGGU PENGUNDIAN)
       // ========================================================
       if (heroKicker) heroKicker.textContent = "STATUS: MENUNGGU PENGUNDIAN RESMI";
-      if (heroTitle) heroTitle.innerHTML = `Drawing Grup <span class="gradient-text-gold">${catLabel}</span> Belum Dimulai`;
+      if (heroTitle) heroTitle.innerHTML = `Drawing Grup <span class="gradient-text-gold">${_esc(catLabel)}</span> Belum Dimulai`;
       if (heroDesc) heroDesc.textContent = `Panitia pelaksana akan segera melakukan pengundian resmi 16 tim peserta ke dalam 4 grup (Grup A, B, C, & D).`;
 
       let emptyGroupsHtml = "";
@@ -8062,19 +8098,20 @@ var app = window.app = Object.assign(window.app || {}, {
         teamsBadgesHtml = `<div class="draw-empty-pool-text">Daftar tim kategori ${catLabel} sedang disiapkan oleh panitia.</div>`;
       } else {
         teamsBadgesHtml = allTeams.map((t, idx) => {
-          const avatarHtml = t.logo
-            ? `<img src="${t.logo}" alt="${t.name}" class="draw-pool-logo-img" width="36" height="36" loading="lazy" decoding="async">`
-            : `<span class="draw-pool-logo-abbr">${(t.shortName || t.name).substring(0, 2).toUpperCase()}</span>`;
+          const safeLogo = t.logo ? _safeImg(t.logo, '') : '';
+          const avatarHtml = safeLogo
+            ? `<img src="${_esc(safeLogo)}" alt="${_esc(t.name)}" class="draw-pool-logo-img" width="36" height="36" loading="lazy" decoding="async">`
+            : `<span class="draw-pool-logo-abbr">${_esc((t.shortName || t.name || '').substring(0, 2).toUpperCase())}</span>`;
 
           return `
-            <div class="draw-pool-team-item" onclick="app.navigateTo('/daftar-tim/detail-tim/${t.id}', 'team-detail', { teamId: '${t.id}' })" style="cursor: pointer;" title="${t.name} - ${t.instansi || ''}">
+            <div class="draw-pool-team-item" data-action="nav-team" data-team-id="${_esc(t.id)}" style="cursor: pointer;" title="${_esc(t.name)} - ${_esc(t.instansi || '')}">
               <div class="draw-pool-team-num">#${idx + 1}</div>
-              <div class="draw-pool-team-avatar" style="background: ${t.badgeColor || '#0284c7'};">
+              <div class="draw-pool-team-avatar" style="background: ${_safeCol(t.badgeColor, '#0284c7')};">
                 ${avatarHtml}
               </div>
               <div class="draw-pool-team-info">
-                <div class="draw-pool-team-name">${t.name}</div>
-                <div class="draw-pool-team-instansi">🏫 ${t.instansi || 'Sulawesi Selatan'}</div>
+                <div class="draw-pool-team-name">${_esc(t.name)}</div>
+                <div class="draw-pool-team-instansi">🏫 ${_esc(t.instansi || 'Sulawesi Selatan')}</div>
               </div>
             </div>
           `;
@@ -8189,21 +8226,22 @@ var app = window.app = Object.assign(window.app || {}, {
         const isTarget = nextTarget && nextTarget.group === g && nextTarget.slotIndex === slot;
 
         if (teamInSlot) {
-          const avatarHtml = teamInSlot.logo
-            ? `<img src="${teamInSlot.logo}" alt="${teamInSlot.name}">`
-            : (teamInSlot.shortName ? teamInSlot.shortName.substring(0, 2) : "⚽");
+          const safeSlotLogo = teamInSlot.logo ? _safeImg(teamInSlot.logo, '') : '';
+          const avatarHtml = safeSlotLogo
+            ? `<img src="${_esc(safeSlotLogo)}" alt="${_esc(teamInSlot.name)}">`
+            : _esc(teamInSlot.shortName ? teamInSlot.shortName.substring(0, 2) : "⚽");
 
           const liveFullTeam = (teamInSlot.teamId && this.store && typeof this.store.getTeam === "function") ? this.store.getTeam(teamInSlot.teamId) : null;
           const slotInstansi = (liveFullTeam && liveFullTeam.instansi) || teamInSlot.instansi || "";
           slotsHtml += `
-            <div class="draw-slot-item filled" id="drawSlot_${cat}_${g}_${slot}">
+            <div class="draw-slot-item filled" id="drawSlot_${_esc(cat)}_${_esc(g)}_${slot}">
               <div class="draw-slot-num">${slot}</div>
-              <div class="draw-slot-avatar" style="background: ${teamInSlot.badgeColor || '#0284c7'};">
+              <div class="draw-slot-avatar" style="background: ${_safeCol(teamInSlot.badgeColor, '#0284c7')};">
                 ${avatarHtml}
               </div>
               <div class="draw-slot-info">
-                <div class="draw-slot-name" title="${teamInSlot.name}">${teamInSlot.name}</div>
-                <div class="draw-slot-city">${slotInstansi ? `🏫 ${slotInstansi}` : (teamInSlot.city || 'Sulawesi Selatan')}</div>
+                <div class="draw-slot-name" title="${_esc(teamInSlot.name)}">${_esc(teamInSlot.name)}</div>
+                <div class="draw-slot-city">${slotInstansi ? `🏫 ${_esc(slotInstansi)}` : _esc(teamInSlot.city || 'Sulawesi Selatan')}</div>
               </div>
             </div>
           `;
@@ -8274,13 +8312,13 @@ var app = window.app = Object.assign(window.app || {}, {
       const icon = isDrawn ? "✓" : "🎲";
 
       const instBadge = (t.instansi && t.instansi.trim())
-        ? `<span style="font-size: 0.65rem; background: rgba(16, 185, 129, 0.14); color: #047857; padding: 1px 6px; border-radius: 999px; font-weight: 700;">🏫 ${t.instansi.trim()}</span>`
+        ? `<span style="font-size: 0.65rem; background: rgba(16, 185, 129, 0.14); color: #047857; padding: 1px 6px; border-radius: 999px; font-weight: 700;">🏫 ${_esc(t.instansi.trim())}</span>`
         : '';
 
       html += `
-        <div class="${pillClass}" title="${t.name}${t.instansi ? ' • Instansi: ' + t.instansi : ''}">
-          <span class="draw-pool-avatar" style="background: ${t.badgeColor || '#64748b'};"></span>
-          <span>${t.name}</span>
+        <div class="${pillClass}" title="${_esc(t.name)}${t.instansi ? ' • Instansi: ' + _esc(t.instansi) : ''}">
+          <span class="draw-pool-avatar" style="background: ${_safeCol(t.badgeColor, '#64748b')};"></span>
+          <span>${_esc(t.name)}</span>
           ${instBadge}
           <span style="font-size: 0.72rem; opacity: 0.75;">${icon}</span>
         </div>
@@ -8458,8 +8496,9 @@ var app = window.app = Object.assign(window.app || {}, {
       if (reelName) reelName.textContent = randomDisplayTeam.name;
       if (reelSub) reelSub.textContent = `Mengacak untuk Grup ${nextTarget.group}...`;
       if (reelBadge) {
-        reelBadge.style.background = randomDisplayTeam.badgeColor || "#f59e0b";
-        reelBadge.innerHTML = randomDisplayTeam.logo ? `<img src="${randomDisplayTeam.logo}">` : (randomDisplayTeam.shortName ? randomDisplayTeam.shortName.substring(0, 2) : "🎲");
+        reelBadge.style.background = _safeCol(randomDisplayTeam.badgeColor, "#f59e0b");
+        const rLogo = randomDisplayTeam.logo ? _safeImg(randomDisplayTeam.logo, '') : '';
+        reelBadge.innerHTML = rLogo ? `<img src="${_esc(rLogo)}" alt="${_esc(randomDisplayTeam.name || '')}">` : _esc(randomDisplayTeam.shortName ? randomDisplayTeam.shortName.substring(0, 2) : "🎲");
       }
 
       this.playDrawTickSound();
@@ -8478,8 +8517,9 @@ var app = window.app = Object.assign(window.app || {}, {
         if (reelName) reelName.textContent = winnerTeam.name;
         if (reelSub) reelSub.textContent = `RESMI: Masuk ke GRUP ${nextTarget.group} (Slot ${nextTarget.slotIndex})`;
         if (reelBadge) {
-          reelBadge.style.background = winnerTeam.badgeColor || "#10b981";
-          reelBadge.innerHTML = winnerTeam.logo ? `<img src="${winnerTeam.logo}">` : (winnerTeam.shortName ? winnerTeam.shortName.substring(0, 2) : "🏆");
+          reelBadge.style.background = _safeCol(winnerTeam.badgeColor, "#10b981");
+          const wLogo = winnerTeam.logo ? _safeImg(winnerTeam.logo, '') : '';
+          reelBadge.innerHTML = wLogo ? `<img src="${_esc(wLogo)}" alt="${_esc(winnerTeam.name || '')}">` : _esc(winnerTeam.shortName ? winnerTeam.shortName.substring(0, 2) : "🏆");
         }
 
         this.playDrawWinSound();
@@ -8997,18 +9037,16 @@ var app = window.app = Object.assign(window.app || {}, {
     const body = document.getElementById("teamModalBody");
 
     title.innerHTML = `
-      <span class="mini-badge" style="background: ${team.badgeColor || '#0284c7'}; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; padding: 0;">
-        ${team.logo ? `<img src="${team.logo}" alt="${team.name}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">` : team.shortName.substring(0, 2)}
+      <span class="mini-badge" style="background: ${_safeCol(team.badgeColor, '#0284c7')}; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; padding: 0;">
+        ${team.logo ? `<img src="${_esc(_safeImg(team.logo, ''))}" alt="${_esc(team.name)}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">` : _esc((team.shortName || '').substring(0, 2))}
       </span>
-      <span>${team.name} (${team.group && team.group !== '-' ? 'Grup ' + team.group : 'Belum Diundi'})</span>
+      <span>${_esc(team.name)} (${team.group && team.group !== '-' ? 'Grup ' + _esc(team.group) : 'Belum Diundi'})</span>
     `;
-
-    const waLink = this.getWhatsAppUrl(team.official.phone, `Halo Official ${team.name}, informasi ACC 2026`);
 
     body.innerHTML = `
       ${isPanitia ? `
         <div style="margin-bottom: 12px; display: flex; justify-content: flex-end;">
-          <button type="button" class="btn btn-primary btn-sm" onclick="app.closeAllModals(); admin.openTeamEditorModal('${team.id}')">
+          <button type="button" class="btn btn-primary btn-sm" data-action="edit-team-modal" data-team-id="${_esc(team.id)}">
             ✏️ Edit Data Tim & Skuad Pemain
           </button>
         </div>
@@ -9018,22 +9056,22 @@ var app = window.app = Object.assign(window.app || {}, {
         
         <!-- Combined PELATIH / ASISTEN PELATIH Card (Mobile Friendly & Ringkas) -->
         <div class="team-official-card unified-coach-manager">
-          <img src="${team.official.coachPhoto || team.official.managerPhoto || 'assets/coach_bayu.jpg'}" alt="Foto Pelatih / Asisten Pelatih" class="team-official-avatar" onerror="this.onerror=null; this.src='assets/coach_bayu.jpg'">
+          <img src="${_esc(_safeImg(team.official.coachPhoto || team.official.managerPhoto, 'assets/coach_bayu.jpg'))}" alt="Foto Pelatih / Asisten Pelatih" class="team-official-avatar" onerror="this.onerror=null; this.src='assets/coach_bayu.jpg'">
           <div style="flex: 1; min-width: 0;">
             <span class="team-official-role">👔 PELATIH / ASISTEN PELATIH</span>
             <div class="team-official-name">
-              ${team.official.coach && team.official.manager && team.official.coach !== team.official.manager ? `${team.official.coach} / ${team.official.manager}` : (team.official.coach || team.official.manager || 'Official Tim')}
+              ${team.official.coach && team.official.manager && team.official.coach !== team.official.manager ? `${_esc(team.official.coach)} / ${_esc(team.official.manager)}` : _esc(team.official.coach || team.official.manager || 'Official Tim')}
             </div>
             <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;">
-              Pelatih: <strong>${team.official.coach || '-'}</strong> • Asisten Pelatih: <strong>${team.official.manager || '-'}</strong>
+              Pelatih: <strong>${_esc(team.official.coach || '-')}</strong> • Asisten Pelatih: <strong>${_esc(team.official.manager || '-')}</strong>
             </div>
           </div>
         </div>
 
         <div class="team-meta-info-grid">
-          <div><span class="team-meta-lbl">Medis:</span><strong class="team-meta-val">${team.official.medic || '-'}</strong></div>
-          <div><span class="team-meta-lbl">Jersey Utama:</span><span class="team-meta-val">${team.official.jerseyHome || '-'}</span></div>
-          <div><span class="team-meta-lbl">Jersey Cadangan:</span><span class="team-meta-val">${team.official.jerseyAway || '-'}</span></div>
+          <div><span class="team-meta-lbl">Medis:</span><strong class="team-meta-val">${_esc(team.official.medic || '-')}</strong></div>
+          <div><span class="team-meta-lbl">Jersey Utama:</span><span class="team-meta-val">${_esc(team.official.jerseyHome || '-')}</span></div>
+          <div><span class="team-meta-lbl">Jersey Cadangan:</span><span class="team-meta-val">${_esc(team.official.jerseyAway || '-')}</span></div>
         </div>
       </div>
 
@@ -9107,15 +9145,15 @@ var app = window.app = Object.assign(window.app || {}, {
       const rating = this.calculatePlayerRating(p);
       return `
                 <tr>
-                  <td style="text-align: center;"><strong style="color: var(--secondary);">#${p.no}</strong></td>
+                  <td style="text-align: center;"><strong style="color: var(--secondary);">#${_esc(p.no)}</strong></td>
                   <td style="text-align: center;">
-                    <img src="${p.photo || 'assets/mvp_player.jpg'}" alt="${p.name}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--border-color); display: block; margin: 0 auto;" onerror="this.onerror=null; this.src='assets/mvp_player.jpg'">
+                    <img src="${_esc(_safeImg(p.photo, 'assets/mvp_player.jpg'))}" alt="${_esc(p.name)}" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover; border: 1.5px solid var(--border-color); display: block; margin: 0 auto;" onerror="this.onerror=null; this.src='assets/mvp_player.jpg'">
                   </td>
-                  <td style="text-align: left; font-weight: 600; color: var(--text-main); font-size: 0.88rem;">${p.name}</td>
-                  <td style="text-align: center;"><span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 600;">${p.pos}</span></td>
+                  <td style="text-align: left; font-weight: 600; color: var(--text-main); font-size: 0.88rem;">${_esc(p.name)}</td>
+                  <td style="text-align: center;"><span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 600;">${_esc(p.pos)}</span></td>
                   <td style="text-align: center;">
                     <span class="player-rating-pill ${rating >= 9.0 ? 'rating-superb' : (rating >= 8.0 ? 'rating-great' : 'rating-solid')}">
-                      ⭐ ${rating}
+                      ⭐ ${_esc(rating)}
                     </span>
                   </td>
                   <td style="font-weight: 700; color: var(--primary); text-align: center;">${totalGoals}</td>
@@ -9200,10 +9238,10 @@ var app = window.app = Object.assign(window.app || {}, {
     if (!match) {
       container.innerHTML = `
         <div class="md-nav-header">
-          <button type="button" class="md-back-btn" onclick="app.backFromMatchDetail()">${this.getBackButtonText("← Kembali ke Jadwal & Skor")}</button>
+          <button type="button" class="md-back-btn" onclick="app.backFromMatchDetail()">${_esc(this.getBackButtonText("← Kembali ke Jadwal & Skor"))}</button>
         </div>
         <div style="text-align: center; padding: 48px 16px; color: var(--text-muted);">
-          Pertandingan dengan ID "${matchId}" tidak ditemukan.
+          Pertandingan dengan ID "${_esc(matchId)}" tidak ditemukan.
         </div>
       `;
       return;
@@ -9305,15 +9343,16 @@ var app = window.app = Object.assign(window.app || {}, {
       if (team.official?.asstCoach && team.official.asstCoach !== team.manager) officials.push({ name: team.official.asstCoach, role: "Asisten Pelatih", photo: team.official.asstCoachPhoto });
       if (team.medic) officials.push({ name: team.medic, role: "Tim Medis", photo: team.medicPhoto });
 
+      const tLogoSafe = team.logo ? _safeImg(team.logo, '') : '';
       return `
         <div class="md-lineup-col-card">
           <div class="md-lineup-team-header">
-            <div style="width:38px; height:38px; min-width:38px; border-radius:50%; background:${team.logo ? '#ffffff' : (team.badgeColor || '#0284c7')};${team.logo ? ' padding:4px; box-sizing:border-box;' : ''} display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0; border:1px solid rgba(255,255,255,0.2);">
-              ${team.logo ? `<img src="${team.logo}" alt="${team.name}" style="width:100%;height:100%;max-width:100%;max-height:100%;margin:auto;object-fit:contain;object-position:center;display:block;" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-weight:800;font-size:0.75rem;color:#fff;">${(team.shortName || 'TBD').substring(0, 3)}</span>`}
+            <div style="width:38px; height:38px; min-width:38px; border-radius:50%; background:${tLogoSafe ? '#ffffff' : _safeCol(team.badgeColor, '#0284c7')};${tLogoSafe ? ' padding:4px; box-sizing:border-box;' : ''} display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0; border:1px solid rgba(255,255,255,0.2);">
+              ${tLogoSafe ? `<img src="${_esc(tLogoSafe)}" alt="${_esc(team.name)}" style="width:100%;height:100%;max-width:100%;max-height:100%;margin:auto;object-fit:contain;object-position:center;display:block;" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-weight:800;font-size:0.75rem;color:#fff;">${_esc((team.shortName || 'TBD').substring(0, 3))}</span>`}
             </div>
             <div>
-              <strong style="font-size:0.92rem; color:#fff; display:block;">${team.name}</strong>
-              <span style="font-size:0.72rem; color:var(--text-muted);">${team.instansi || team.city || '-'}</span>
+              <strong style="font-size:0.92rem; color:#fff; display:block;">${_esc(team.name)}</strong>
+              <span style="font-size:0.72rem; color:var(--text-muted);">${_esc(team.instansi || team.city || '-')}</span>
             </div>
           </div>
 
@@ -9327,9 +9366,9 @@ var app = window.app = Object.assign(window.app || {}, {
               <div style="font-size:0.75rem; color:var(--text-muted); padding:6px;">Belum ada pemain terdaftar.</div>
             ` : players.map(p => `
               <div class="md-player-row on-court" style="margin-bottom: 4px;">
-                <span class="md-player-num">#${p.no || '-'}</span>
-                <span class="md-player-name">${p.name} ${getPlayerExtraInfo(team.id, p.name)}</span>
-                <span class="md-player-pos">${p.pos || 'Pemain'}</span>
+                <span class="md-player-num">#${_esc(p.no || '-')}</span>
+                <span class="md-player-name">${_esc(p.name)} ${getPlayerExtraInfo(team.id, p.name)}</span>
+                <span class="md-player-pos">${_esc(p.pos || 'Pemain')}</span>
               </div>
             `).join("")}
           </div>
@@ -9348,11 +9387,12 @@ var app = window.app = Object.assign(window.app || {}, {
         let cBadge = '';
         if (oCards.some(c => c.type === 'yellow')) cBadge += ' <span class="card-icon-y" title="Kartu Kuning Ofisial"></span>';
         if (oCards.some(c => c.type === 'red')) cBadge += ' <span class="card-icon-r" title="Kartu Merah Ofisial"></span>';
+        const oPhotoSafe = o.photo ? _safeImg(o.photo, '') : '';
         return `
                     <div class="md-official-chip">
-                      ${o.photo ? `<img src="${o.photo}" style="width:20px;height:20px;border-radius:50%;object-fit:cover;">` : `<span>👤</span>`}
-                      <strong>${o.name}</strong>
-                      <span style="color:var(--text-muted); font-size:0.68rem;">(${o.role})</span>
+                      ${oPhotoSafe ? `<img src="${_esc(oPhotoSafe)}" style="width:20px;height:20px;border-radius:50%;object-fit:cover;">` : `<span>👤</span>`}
+                      <strong>${_esc(o.name)}</strong>
+                      <span style="color:var(--text-muted); font-size:0.68rem;">(${_esc(o.role)})</span>
                       ${cBadge}
                     </div>
                   `;
@@ -9364,15 +9404,19 @@ var app = window.app = Object.assign(window.app || {}, {
       `;
     };
 
+    const homeLogoSafe = home.logo ? _safeImg(home.logo, '') : '';
+    const awayLogoSafe = away.logo ? _safeImg(away.logo, '') : '';
+    const mdMatchId = _esc(match.id);
+
     container.innerHTML = `
       <!-- NAV HEADER BREADCRUMB & TOMBOL PANITIA -->
       <div class="md-nav-header">
         <button type="button" class="md-back-btn" onclick="app.backFromMatchDetail()">
-          ${this.getBackButtonText("← Kembali ke Jadwal & Skor")}
+          ${_esc(this.getBackButtonText("← Kembali ke Jadwal & Skor"))}
         </button>
         <div style="display: flex; gap: 8px; align-items: center;">
           ${this.isAdmin() ? `
-            <button type="button" class="btn btn-primary btn-sm" onclick="admin.openQuickScore('${match.id}')" style="padding: 8px 14px; font-weight: 800; font-size: 0.82rem;">
+            <button type="button" class="btn btn-primary btn-sm" data-action="quick-score" data-match-id="${mdMatchId}" style="padding: 8px 14px; font-weight: 800; font-size: 0.82rem;">
               ⚙️ Kontrol Laga (Panitia)
             </button>
           ` : ''}
@@ -9383,52 +9427,52 @@ var app = window.app = Object.assign(window.app || {}, {
       <div class="md-stadium-card">
         <div class="md-stadium-badge-row">
           <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-            <span class="md-stage-pill">${match.category || 'SMP'} • ${this.store.getMatchStageName(match)}</span>
-            <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 700;">${match.id}</span>
+            <span class="md-stage-pill">${_esc(match.category || 'SMP')} • ${_esc(this.store.getMatchStageName(match))}</span>
+            <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 700;">${mdMatchId}</span>
           </div>
           <div class="md-score-status-badge ${statusClass}">
-            <span>${statusText}</span>
+            <span>${_esc(statusText)}</span>
           </div>
         </div>
 
         <div class="md-matchup-grid">
           <!-- HOME -->
           <div class="md-team-box">
-            <div class="md-team-logo-wrap${home.logo ? ' has-logo' : ''}" style="border-color: ${home.badgeColor || '#10b981'};">
-              ${home.logo ? `<img src="${home.logo}" alt="${home.name}" class="md-team-logo-img" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span class="md-team-logo-fallback">${(home.shortName || 'TBD').substring(0, 3)}</span>`}
+            <div class="md-team-logo-wrap${homeLogoSafe ? ' has-logo' : ''}" style="border-color: ${_safeCol(home.badgeColor, '#10b981')};">
+              ${homeLogoSafe ? `<img src="${_esc(homeLogoSafe)}" alt="${_esc(home.name)}" class="md-team-logo-img" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span class="md-team-logo-fallback">${_esc((home.shortName || 'TBD').substring(0, 3))}</span>`}
             </div>
-            <div class="md-team-title">${home.name}</div>
-            <div class="md-team-sub">📍 ${home.city || '-'}</div>
+            <div class="md-team-title">${_esc(home.name)}</div>
+            <div class="md-team-sub">📍 ${_esc(home.city || '-')}</div>
           </div>
 
           <!-- CENTER SCORE -->
           <div class="md-score-center ${this.isMatchGoalFlashing(match.id) ? 'score-goal-flash' : ''}">
             <div class="md-score-digits">
-              <span>${hScore}</span>
+              <span>${_esc(hScore)}</span>
               <span class="md-score-colon">:</span>
-              <span>${aScore}</span>
+              <span>${_esc(aScore)}</span>
             </div>
             ${hasPenalties ? `
               <div class="md-penalty-shootout-banner">
-                🎯 Adu Penalti: ${match.penaltyHomeScore} - ${match.penaltyAwayScore}
-                ${match.penaltyWinner ? `<br><small>Pemenang Lolos: ${app.store.getTeam(match.penaltyWinner)?.shortName || match.penaltyWinner}</small>` : ''}
+                🎯 Adu Penalti: ${Number(match.penaltyHomeScore) || 0} - ${Number(match.penaltyAwayScore) || 0}
+                ${match.penaltyWinner ? `<br><small>Pemenang Lolos: ${_esc(app.store.getTeam(match.penaltyWinner)?.shortName || match.penaltyWinner)}</small>` : ''}
               </div>
             ` : ''}
           </div>
 
           <!-- AWAY -->
           <div class="md-team-box">
-            <div class="md-team-logo-wrap${away.logo ? ' has-logo' : ''}" style="border-color: ${away.badgeColor || '#3b82f6'};">
-              ${away.logo ? `<img src="${away.logo}" alt="${away.name}" class="md-team-logo-img" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span class="md-team-logo-fallback">${(away.shortName || 'TBD').substring(0, 3)}</span>`}
+            <div class="md-team-logo-wrap${awayLogoSafe ? ' has-logo' : ''}" style="border-color: ${_safeCol(away.badgeColor, '#3b82f6')};">
+              ${awayLogoSafe ? `<img src="${_esc(awayLogoSafe)}" alt="${_esc(away.name)}" class="md-team-logo-img" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span class="md-team-logo-fallback">${_esc((away.shortName || 'TBD').substring(0, 3))}</span>`}
             </div>
-            <div class="md-team-title">${away.name}</div>
-            <div class="md-team-sub">📍 ${away.city || '-'}</div>
+            <div class="md-team-title">${_esc(away.name)}</div>
+            <div class="md-team-sub">📍 ${_esc(away.city || '-')}</div>
           </div>
         </div>
 
         <div class="md-meta-strip">
-          <span class="md-meta-item">📅 ${match.date || 'Hari Pertandingan'}</span>
-          <span class="md-meta-item">⏰ ${match.time ? `${match.time} ` : '-'}</span>
+          <span class="md-meta-item">📅 ${_esc(match.date || 'Hari Pertandingan')}</span>
+          <span class="md-meta-item">⏰ ${match.time ? `${_esc(match.time)} ` : '-'}</span>
         </div>
       </div>
 
@@ -9440,13 +9484,13 @@ var app = window.app = Object.assign(window.app || {}, {
         <!-- Header Nama Tim di Kiri & Kanan -->
         <div class="md-timeline-header-teams">
           <div class="md-timeline-team-name home">
-            <span class="team-dot" style="background: ${home.badgeColor || '#10b981'};"></span>
-            <span title="${home.name}">${home.name}</span>
+            <span class="team-dot" style="background: ${_safeCol(home.badgeColor, '#10b981')};"></span>
+            <span title="${_esc(home.name)}">${_esc(home.name)}</span>
           </div>
           <div class="md-timeline-center-label">⏱️ Waktu</div>
           <div class="md-timeline-team-name away">
-            <span title="${away.name}">${away.name}</span>
-            <span class="team-dot" style="background: ${away.badgeColor || '#3b82f6'};"></span>
+            <span title="${_esc(away.name)}">${_esc(away.name)}</span>
+            <span class="team-dot" style="background: ${_safeCol(away.badgeColor, '#3b82f6')};"></span>
           </div>
         </div>
 
@@ -9468,10 +9512,10 @@ var app = window.app = Object.assign(window.app || {}, {
         subText = `<span class="md-event-sub og-tag">Gol Bunuh Diri (OG)</span>`;
       } else if (e.type === 'yellow_card') {
         iconHtml = '<span class="card-icon-y" title="Kartu Kuning"></span>';
-        if (e.role && e.role !== 'Pemain') subText = `<span class="md-event-sub">(${e.role})</span>`;
+        if (e.role && e.role !== 'Pemain') subText = `<span class="md-event-sub">(${_esc(e.role)})</span>`;
       } else if (e.type === 'red_card') {
         iconHtml = '<span class="card-icon-r" title="Kartu Merah"></span>';
-        if (e.role && e.role !== 'Pemain') subText = `<span class="md-event-sub">(${e.role})</span>`;
+        if (e.role && e.role !== 'Pemain') subText = `<span class="md-event-sub">(${_esc(e.role)})</span>`;
       }
 
       return `
@@ -9481,7 +9525,7 @@ var app = window.app = Object.assign(window.app || {}, {
                     ${isHome ? `
                       <div class="md-event-bubble home">
                         <div class="md-event-main">
-                          <span class="md-event-player">${e.player}</span>
+                          <span class="md-event-player">${_esc(e.player)}</span>
                           <span class="md-event-icon">${iconHtml}</span>
                         </div>
                         ${subText}
@@ -9491,7 +9535,7 @@ var app = window.app = Object.assign(window.app || {}, {
 
                   <!-- Center: Menit Kejadian -->
                   <div class="md-timeline-center">
-                    <span class="md-timeline-min-badge">${e.minStr || "•"}</span>
+                    <span class="md-timeline-min-badge">${_esc(e.minStr || "•")}</span>
                   </div>
 
                   <!-- Sisi Kanan (Tim B / Away) -->
@@ -9500,7 +9544,7 @@ var app = window.app = Object.assign(window.app || {}, {
                       <div class="md-event-bubble away">
                         <div class="md-event-main">
                           <span class="md-event-icon">${iconHtml}</span>
-                          <span class="md-event-player">${e.player}</span>
+                          <span class="md-event-player">${_esc(e.player)}</span>
                         </div>
                         ${subText}
                       </div>
@@ -9522,21 +9566,21 @@ var app = window.app = Object.assign(window.app || {}, {
           : items.map((p, i) => `
             <div style="display: flex; align-items: center; gap: 6px; font-size: 0.78rem; padding: 4px 8px; border-radius: 6px; background: rgba(255,255,255,0.04);">
               <span>${p.scored !== false ? '⚽' : '❌'}</span>
-              <span style="font-weight: 700; color: ${p.scored !== false ? '#fde68a' : '#fca5a5'};">#${i + 1} ${p.player}</span>
+              <span style="font-weight: 700; color: ${p.scored !== false ? '#fde68a' : '#fca5a5'};">#${i + 1} ${_esc(p.player)}</span>
             </div>
           `).join("");
         return `
         <div class="md-section-title" style="margin-top: 14px;">
-          <span>🎯</span> Pencetak Gol Adu Penalti (${match.penaltyHomeScore ?? 0} - ${match.penaltyAwayScore ?? 0})
+          <span>🎯</span> Pencetak Gol Adu Penalti (${Number(match.penaltyHomeScore ?? 0) || 0} - ${Number(match.penaltyAwayScore ?? 0) || 0})
         </div>
         <div class="md-timeline-card" style="padding: 12px;">
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
             <div>
-              <div style="font-size: 0.76rem; font-weight: 800; color: #10b981; margin-bottom: 6px;">${home.shortName || home.name}</div>
+              <div style="font-size: 0.76rem; font-weight: 800; color: #10b981; margin-bottom: 6px;">${_esc(home.shortName || home.name)}</div>
               <div style="display: flex; flex-direction: column; gap: 4px;">${renderPenSide(hPens, home)}</div>
             </div>
             <div>
-              <div style="font-size: 0.76rem; font-weight: 800; color: #60a5fa; margin-bottom: 6px;">${away.shortName || away.name}</div>
+              <div style="font-size: 0.76rem; font-weight: 800; color: #60a5fa; margin-bottom: 6px;">${_esc(away.shortName || away.name)}</div>
               <div style="display: flex; flex-direction: column; gap: 4px;">${renderPenSide(aPens, away)}</div>
             </div>
           </div>
@@ -9547,7 +9591,7 @@ var app = window.app = Object.assign(window.app || {}, {
       <!-- AKUMULASI PELANGGARAN TIM (FOULS BANNER) -->
       <div class="md-foul-banner">
         <div class="md-foul-side">
-          <span style="font-weight: 800; font-size: 0.85rem; color: #ffffff;">${home.shortName || home.name}:</span>
+          <span style="font-weight: 800; font-size: 0.85rem; color: #ffffff;">${_esc(home.shortName || home.name)}:</span>
           <span class="md-foul-count ${hFouls >= 5 ? 'danger' : ''}">${hFouls}</span>
           ${hFouls >= 5 ? `<span style="font-size: 0.7rem; color: #ef4444; font-weight: 800;">🚨 LIMIT 10m!</span>` : `<span style="font-size: 0.7rem; color: var(--text-muted);">${5 - hFouls} foul tersisa</span>`}
         </div>
@@ -9559,7 +9603,7 @@ var app = window.app = Object.assign(window.app || {}, {
         <div class="md-foul-side" style="justify-content: flex-end;">
           ${aFouls >= 5 ? `<span style="font-size: 0.7rem; color: #ef4444; font-weight: 800;">🚨 LIMIT 10m!</span>` : `<span style="font-size: 0.7rem; color: var(--text-muted);">${5 - aFouls} foul tersisa</span>`}
           <span class="md-foul-count ${aFouls >= 5 ? 'danger' : ''}">${aFouls}</span>
-          <span style="font-weight: 800; font-size: 0.85rem; color: #ffffff;">:${away.shortName || away.name}</span>
+          <span style="font-weight: 800; font-size: 0.85rem; color: #ffffff;">:${_esc(away.shortName || away.name)}</span>
         </div>
       </div>
 
@@ -9584,7 +9628,7 @@ var app = window.app = Object.assign(window.app || {}, {
       toast.className = "toast";
       document.body.appendChild(toast);
     }
-    toast.innerHTML = `<span></span> <span>${message}</span>`;
+    toast.textContent = String(message ?? "");
     toast.classList.add("show");
     setTimeout(() => {
       toast.classList.remove("show");
@@ -9620,9 +9664,122 @@ app._realSetCategory = app.setCategory.bind(app);
 app._realCloseMobileMenu = app.closeMobileMenu.bind(app);
 app._realOpenMobileMenu = app.openMobileMenu.bind(app);
 
+// Delegated UI action dispatcher (avoids inline dynamic event handlers in templates)
+app._bindDelegatedEvents = function () {
+  if (this._delegatedBound) return;
+  this._delegatedBound = true;
+  document.addEventListener("click", (e) => {
+    const el = e.target && e.target.closest ? e.target.closest("[data-action], [data-stop-prop]") : null;
+    if (!el) return;
+    if (el.dataset.stopProp === "1") e.stopPropagation();
+    const action = el.dataset.action;
+    if (!action) return;
+    switch (action) {
+      case "nav-team": {
+        const tid = el.dataset.teamId || "";
+        this.navigateTo(`/daftar-tim/detail-tim/${encodeURIComponent(tid)}`, "team-detail", { teamId: tid });
+        break;
+      }
+      case "nav-player": {
+        const tid = el.dataset.teamId || "";
+        const pid = el.dataset.playerId || "";
+        this.navigateTo(`/daftar-tim/detail-tim/${encodeURIComponent(tid)}/detail-pemain/${encodeURIComponent(pid)}`, "player-detail", { teamId: tid, playerId: pid });
+        break;
+      }
+      case "open-player":
+        this.openPlayerDetailPage(el.dataset.teamId || "", el.dataset.playerId || "");
+        break;
+      case "open-team":
+        if (el.dataset.teamId) {
+          this.openTeamModal(el.dataset.teamId);
+        } else {
+          this.showToast("Tim yang lolos belum ditentukan (menunggu hasil fase grup)");
+        }
+        break;
+      case "back-teams":
+        this.goBack("/tim", "teams");
+        break;
+      case "back-team-detail": {
+        const tid = el.dataset.teamId || "";
+        this.goBack(`/daftar-tim/detail-tim/${encodeURIComponent(tid)}`, "team-detail", { teamId: tid });
+        break;
+      }
+      case "set-category":
+        this.setCategory(el.dataset.cat || "SMP");
+        break;
+      case "edit-team":
+        if (window.admin && typeof window.admin.openTeamEditorModal === "function") {
+          window.admin.openTeamEditorModal(el.dataset.teamId || "");
+        }
+        break;
+      case "edit-team-modal":
+        this.closeAllModals();
+        if (window.admin && typeof window.admin.openTeamEditorModal === "function") {
+          window.admin.openTeamEditorModal(el.dataset.teamId || "");
+        }
+        break;
+      case "open-match":
+        this.showMatchDetail(el.dataset.matchId || "");
+        break;
+      case "edit-match":
+        if (window.admin && typeof window.admin.openMatchEditor === "function") {
+          window.admin.openMatchEditor(el.dataset.matchId || "");
+        }
+        break;
+      case "quick-score":
+        if (window.admin && typeof window.admin.openQuickScore === "function") {
+          window.admin.openQuickScore(el.dataset.matchId || "");
+        }
+        break;
+      case "open-news":
+        this.openNewsModal(el.dataset.newsId || "");
+        break;
+      case "open-moment":
+        this.openMomentModal(el.dataset.momentId || "");
+        break;
+      case "edit-moment":
+        if (window.admin && typeof window.admin.editMoment === "function") {
+          window.admin.editMoment(el.dataset.momentId || "");
+        }
+        break;
+      case "delete-moment":
+        if (window.admin && typeof window.admin.deleteMoment === "function") {
+          window.admin.deleteMoment(el.dataset.momentId || "");
+        }
+        break;
+      case "edit-mvp":
+        if (window.admin && typeof window.admin.openEditMvpItemModal === "function") {
+          window.admin.openEditMvpItemModal(el.dataset.mvpId || "");
+        }
+        break;
+      case "delete-mvp":
+        if (window.admin && typeof window.admin.deleteMvpItem === "function") {
+          window.admin.deleteMvpItem(el.dataset.mvpId || "");
+        }
+        break;
+      case "go-mvp-slide":
+        this.goToMvpSlide(parseInt(el.dataset.slideIdx || "0", 10) || 0);
+        break;
+      case "edit-sponsor":
+        if (window.admin && typeof window.admin.editSponsor === "function") {
+          window.admin.editSponsor(el.dataset.tier || "platinum", el.dataset.sponsorId || "");
+        }
+        break;
+      case "delete-sponsor":
+        if (window.admin && typeof window.admin.deleteSponsor === "function") {
+          window.admin.deleteSponsor(el.dataset.tier || "platinum", el.dataset.sponsorId || "");
+        }
+        break;
+      default:
+        break;
+    }
+  });
+};
+
 // Initialize when DOM ready (supports already-loaded state on mobile/PWA cache)
 const _bootAppSafely = () => {
   try {
+    app._bindDelegatedEvents();
     app.init();
   } catch (err) {
     console.error("Critical app.init error:", err);

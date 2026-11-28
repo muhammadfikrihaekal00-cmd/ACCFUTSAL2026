@@ -25,13 +25,22 @@
     return fallback;
   }
 
+  // Validate CSS color hex strings before interpolating into inline styles
+  function safeColor(color, fallback = '#0284c7') {
+    const c = String(color || '').trim();
+    if (/^#[0-9a-f]{3,8}$/i.test(c)) return c;
+    return fallback;
+  }
+
   const Security = {
     sanitize: sanitize,
     esc: sanitize,
-    safeImageUrl: safeImageUrl
+    safeImageUrl: safeImageUrl,
+    safeColor: safeColor
   };
 
   window.Security = Security;
   window.esc = sanitize;
   window.safeImageUrl = safeImageUrl;
+  window.safeColor = safeColor;
 })(window);
