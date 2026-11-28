@@ -725,6 +725,7 @@ body.snap-scroll-active {
 }
 
 @media (max-width: 980px) {
+
   html.snap-scroll-active,
   body.snap-scroll-active {
     scroll-snap-type: none !important;
