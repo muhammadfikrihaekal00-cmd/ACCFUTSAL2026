@@ -239,7 +239,7 @@
       }
     };
     window.admin = window.admin || {
-      isAuthenticated: (function () { try { return sessionStorage.getItem("pondok_futsal_admin_auth") === "true" || localStorage.getItem("pondok_futsal_admin_auth") === "true"; } catch (e) { return false; } })(),
+      isAuthenticated: false,
       handleLogoSecretTap: function () {
         if (window.loadAdminModule) window.loadAdminModule();
         this._logoTapCount = (this._logoTapCount || 0) + 1;
@@ -265,9 +265,8 @@
         if (window.loadAdminModule) window.loadAdminModule();
         var m = document.getElementById("adminLoginModal");
         if (m) m.classList.add("active");
-        var inp = document.getElementById("adminPinInput");
+        var inp = document.getElementById("adminEmailInput");
         if (inp) {
-          inp.value = "";
           setTimeout(function () { inp.focus(); }, 100);
         }
       },
@@ -331,13 +330,13 @@
           }, 200);
         }
       },
-      doLogin: function (pin) {
-        if (window.admin && typeof window.admin.doLogin === 'function' && window.admin.doLogin !== this.doLogin) {
-          return window.admin.doLogin(pin);
+      loginWithSupabase: function () {
+        if (window.admin && typeof window.admin.loginWithSupabase === 'function' && window.admin.loginWithSupabase !== this.loginWithSupabase) {
+          return window.admin.loginWithSupabase();
         }
         setTimeout(function () {
-          if (window.admin && typeof window.admin.doLogin === 'function') {
-            window.admin.doLogin(pin);
+          if (window.admin && typeof window.admin.loginWithSupabase === 'function') {
+            window.admin.loginWithSupabase();
           }
         }, 200);
       }
@@ -1419,23 +1418,8 @@
           onclick="event.preventDefault(); document.getElementById('adminLoginModal').classList.remove('active');">&times;</button>
       </div>
 
-      <!-- Tab Switcher Autentikasi -->
-      <div
-        style="display: flex; gap: 6px; padding: 12px 18px 4px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); background: rgba(0, 0, 0, 0.15);">
-        <button type="button" id="tabLoginSupabase" class="btn btn-sm"
-          style="flex: 1; justify-content: center; font-size: 0.78rem; font-weight: 700; border-radius: 6px; background: var(--primary); color: #000; padding: 7px 10px;"
-          onclick="if(window.admin) admin.switchLoginTab('supabase')">
-          🔐 Akun Panitia (Resmi)
-        </button>
-        <button type="button" id="tabLoginPin" class="btn btn-sm"
-          style="flex: 1; justify-content: center; font-size: 0.78rem; font-weight: 700; border-radius: 6px; background: transparent; color: var(--text-muted); padding: 7px 10px;"
-          onclick="if(window.admin) admin.switchLoginTab('pin')">
-          🔢 PIN Darurat (Offline)
-        </button>
-      </div>
-
       <div class="modal-body" style="padding: 16px 18px;">
-        <!-- PANE 1: RESMI SUPABASE AUTH (EMAIL & PASSWORD DENGAN RLS DATABASE) -->
+        <!-- LOGIN RESMI SUPABASE AUTH (EMAIL & PASSWORD DENGAN RLS DATABASE) -->
         <div id="paneLoginSupabase" style="display: block;">
           <form id="adminSupabaseAuthForm"
             onsubmit="event.preventDefault(); (window.admin || admin).loginWithSupabase(); return false;">
@@ -1443,7 +1427,7 @@
               <label for="adminEmailInput" class="form-label" style="font-size: 0.78rem; margin-bottom: 5px;">Email
                 Panitia Terdaftar</label>
               <input type="email" id="adminEmailInput" class="form-input" placeholder="contoh: panitia@al-fayyadh.org"
-                autocomplete="username" style="font-size: 0.92rem; padding: 10px 12px;">
+                autocomplete="username" style="font-size: 0.92rem; padding: 10px 12px;" required>
             </div>
 
             <div class="form-group" style="margin-bottom: 12px;">
@@ -1453,7 +1437,7 @@
                 <input type="password" id="adminPasswordInput" class="form-input"
                   placeholder="Masukkan password akun panitia..." autocomplete="current-password"
                   style="font-size: 0.92rem; padding: 10px 42px 10px 12px;"
-                  onkeydown="if(event.key==='Enter'){ event.preventDefault(); (window.admin || admin).loginWithSupabase(); }">
+                  onkeydown="if(event.key==='Enter'){ event.preventDefault(); (window.admin || admin).loginWithSupabase(); }" required>
                 <button type="button"
                   onclick="event.preventDefault(); const p = document.getElementById('adminPasswordInput'); p.type = p.type === 'password' ? 'text' : 'password';"
                   style="position: absolute; right: 10px; background: none; border: none; cursor: pointer; font-size: 1.1rem; padding: 4px;"
@@ -1480,42 +1464,6 @@
                 onclick="event.preventDefault(); (window.admin || admin).loginWithSupabase();">
                 Masuk Mode Panitia (Supabase Auth) ➔
               </button>
-            </div>
-          </form>
-        </div>
-
-        <!-- PANE 2: PIN DARURAT (OFFLINE FALLBACK JIKA TANPA INTERNET) -->
-        <div id="paneLoginPin" style="display: none;">
-          <form id="adminLoginForm" onsubmit="event.preventDefault(); (window.admin || admin).doLogin(); return false;">
-            <div class="form-group" style="margin-bottom: 10px;">
-              <label for="adminPinInput" class="form-label" style="font-size: 0.78rem; margin-bottom: 5px;">PIN Darurat
-                Panitia
-                (Offline)</label>
-              <div style="position: relative; display: flex; align-items: center;">
-                <input type="password" id="adminPinInput" class="form-input" placeholder="Masukkan PIN Panitia..."
-                  autocomplete="current-password" style="font-size: 1.15rem; letter-spacing: 2px; padding-right: 42px;"
-                  onkeydown="if(event.key==='Enter'){ event.preventDefault(); (window.admin || admin).doLogin(); }">
-                <button type="button"
-                  onclick="event.preventDefault(); const p = document.getElementById('adminPinInput'); p.type = p.type === 'password' ? 'text' : 'password';"
-                  style="position: absolute; right: 10px; background: none; border: none; cursor: pointer; font-size: 1.1rem; padding: 4px;"
-                  title="Lihat PIN">👁️</button>
-              </div>
-              <div id="adminLoginLockoutNote"
-                style="display: none; color: #ef4444; font-size: 0.75rem; margin-top: 6px; font-weight: 700;"></div>
-            </div>
-
-            <div
-              style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.2); border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 0.74rem; color: #fde68a; line-height: 1.45;">
-              ⚠️ <strong>Peringatan Mode Offline:</strong><br>
-              Mode PIN hanya menyimpan perubahan di cache browser perangkat ini. Untuk sinkronisasi cloud resmi yang
-              aman, gunakan tab <em>Akun Panitia (Resmi)</em>.
-            </div>
-
-            <div style="display: flex; gap: 10px; justify-content: flex-end; align-items: center;">
-              <button type="button" class="btn btn-outline btn-modal-close"
-                onclick="event.preventDefault(); document.getElementById('adminLoginModal').classList.remove('active');">Batal</button>
-              <button type="button" class="btn btn-primary"
-                onclick="event.preventDefault(); (window.admin || admin).doLogin();">Masuk Mode Offline ➔</button>
             </div>
           </form>
         </div>
@@ -2111,11 +2059,6 @@
             <textarea id="settingAnnouncement" class="form-textarea" rows="2"></textarea>
           </div>
 
-          <div class="form-group">
-            <label for="settingPin" class="form-label">Ganti PIN Panitia</label>
-            <input type="password" id="settingPin" class="form-input" style="width: 150px;">
-          </div>
-
           <!-- MVP Spotlight Section Shortcut -->
           <div
             style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: var(--radius-md); padding: 14px; margin-top: 14px; margin-bottom: 12px;">
@@ -2167,29 +2110,6 @@
               🏆 2. Tuntaskan Babak Gugur Sampai Juara
             </button>
           </div>
-        </div>
-
-        <!-- ZONA HAPUS & RESET TOTAL PERTANDINGAN DENGAN SANDI KHUSUS -->
-        <div
-          style="background: rgba(239, 68, 68, 0.08); border: 1.5px solid rgba(239, 68, 68, 0.4); border-radius: var(--radius-md); padding: 14px; margin-bottom: 14px;">
-          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-            <h4
-              style="color: #ef4444; font-size: 0.92rem; text-transform: uppercase; margin: 0; display: flex; align-items: center; gap: 6px;">
-              <span>🗑️</span> Hapus & Reset Seluruh Pertandingan
-            </h4>
-            <span
-              style="font-size: 0.7rem; background: rgba(239, 68, 68, 0.2); color: #ef4444; padding: 2px 8px; border-radius: 4px; font-weight: 700;">SANDI
-              KHUSUS</span>
-          </div>
-          <p style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 10px; line-height: 1.4;">
-            Ingin mengulang simulasi dari nol? Tools ini akan mengosongkan seluruh skor, kartu pelanggaran, dan pencetak
-            gol menjadi 0 kembali pada seluruh 64 laga dan menyinkronkannya langsung ke Supabase Cloud. Dilindungi sandi
-            reset khusus agar tidak bisa disalahgunakan.
-          </p>
-          <button type="button" class="btn btn-sm btn-outline" onclick="admin.openMasterResetModal()"
-            style="border-color: #ef4444; color: #ef4444; font-weight: 800; background: rgba(239, 68, 68, 0.08); padding: 8px 14px;">
-            🗑️ Buka Tools Hapus & Reset Total (Kunci Sandi)
-          </button>
         </div>
 
         <!-- SINKRONISASI DATA HP ↔ LAPTOP (SOLUSI BEDA PERANGKAT) -->
@@ -2317,59 +2237,6 @@
           Keluar (Logout Panitia)
         </button>
         <button type="button" class="btn btn-outline btn-modal-close">Tutup</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL MASTER RESET DATA PERTANDINGAN (PROTEKSI SANDI KHUSUS) -->
-  <div id="masterResetModal" class="modal-overlay">
-    <div class="modal-box" style="max-width: 440px; border-top: 4px solid #ef4444;">
-      <div class="modal-header">
-        <h3 class="modal-title" style="color: #ef4444; display: flex; align-items: center; gap: 8px;">
-          <span>⚠️</span> Hapus & Reset Total Pertandingan
-        </h3>
-        <button class="modal-close"
-          onclick="document.getElementById('masterResetModal').classList.remove('active')">&times;</button>
-      </div>
-      <div class="modal-body">
-        <div
-          style="background: rgba(239, 68, 68, 0.08); border-left: 3px solid #ef4444; padding: 10px 12px; border-radius: 4px; margin-bottom: 14px; font-size: 0.8rem; color: var(--text-main); line-height: 1.5;">
-          <strong>PERINGATAN PENGHAPUSAN SIMULASI:</strong><br>
-          Semua skor laga, status live, daftar pencetak gol, dan kartu disiplin akan <strong>dikosongkan menjadi 0
-            kembali</strong> di semua HP penonton & database Supabase Cloud.
-        </div>
-
-        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 12px;">
-          Fitur ini dilindungi <strong>Sandi Khusus Reset Data</strong> (berbeda dengan PIN Panitia) agar tidak bisa
-          disalahgunakan oleh pihak luar.
-        </p>
-
-        <form id="masterResetForm" onsubmit="event.preventDefault(); admin.executeMasterReset();">
-          <div class="form-group" style="margin-bottom: 14px;">
-            <label for="masterResetPinInput" class="form-label"
-              style="font-weight: 700; color: #ef4444; font-size: 0.82rem;">Masukkan Sandi
-              Khusus Hapus Data:</label>
-            <input type="password" id="masterResetPinInput" class="form-input"
-              placeholder="Masukkan Sandi Reset (Default: 9999)" autocomplete="off" required
-              style="font-size: 1rem; letter-spacing: 2px; text-align: center; border-color: rgba(239, 68, 68, 0.5);">
-            <span
-              style="font-size: 0.7rem; color: var(--text-muted); display: block; margin-top: 4px; text-align: center;">
-              🔒 Sandi Khusus Reset: <strong>9999</strong>
-            </span>
-          </div>
-          <div id="masterResetError"
-            style="display: none; color: #ef4444; font-size: 0.78rem; font-weight: 700; margin-bottom: 10px; text-align: center;">
-          </div>
-
-          <div style="display: flex; gap: 8px; justify-content: flex-end;">
-            <button type="button" class="btn btn-outline btn-sm"
-              onclick="document.getElementById('masterResetModal').classList.remove('active')">Batal</button>
-            <button type="submit" class="btn btn-sm"
-              style="background: #ef4444; color: #fff; font-weight: 800; border: none; padding: 8px 16px;">
-              Ya, Hapus Semua Data Sekarang
-            </button>
-          </div>
-        </form>
       </div>
     </div>
   </div>
@@ -3239,24 +3106,14 @@
           </div>
 
           <div
-            style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 10px;">
-            <div style="font-size: 0.78rem; font-weight: 700; color: var(--accent-gold); margin-bottom: 4px;">
-              ⚠️ Jika Muncul Pesan "Unauthorized / RLS Violation":
+            style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: var(--radius-sm); padding: 10px;">
+            <div style="font-size: 0.78rem; font-weight: 700; color: #10b981; margin-bottom: 4px;">
+              🛡️ Informasi Hak Akses Database (RLS):
             </div>
-            <p style="font-size: 0.73rem; color: var(--text-muted); margin-bottom: 8px; line-height: 1.35;">
-              Supabase database memerlukan izin akses tulis publik (nonaktifkan RLS). Salin script 5-baris ini dan
-              jalankan di menu <strong>SQL Editor</strong> di dashboard Supabase Anda:
+            <p style="font-size: 0.73rem; color: var(--text-muted); margin-bottom: 0; line-height: 1.4;">
+              Operasi tulis ke Supabase membutuhkan sesi login akun panitia resmi yang terdaftar di tabel admin database.
+              Jika muncul pesan sesi habis atau akses ditolak (401/403), silakan login ulang melalui modal Login Panitia.
             </p>
-            <pre
-              style="background: #0f172a; padding: 8px; border-radius: 4px; font-size: 0.7rem; color: #38bdf8; overflow-x: auto; margin-bottom: 8px;"><code>ALTER TABLE public.teams DISABLE ROW LEVEL SECURITY;
-ALTER TABLE public.matches DISABLE ROW LEVEL SECURITY;
-ALTER TABLE public.tournament_config DISABLE ROW LEVEL SECURITY;
-ALTER TABLE public.moments DISABLE ROW LEVEL SECURITY;
-ALTER TABLE public.sponsors DISABLE ROW LEVEL SECURITY;</code></pre>
-            <button type="button" class="btn btn-outline btn-sm" onclick="admin.copySupabaseSqlScript()"
-              style="font-size: 0.72rem; padding: 3px 8px;">
-              📋 Salin Script SQL Supabase
-            </button>
           </div>
         </div>
 

@@ -63,10 +63,9 @@ function formatPersonName(raw) {
 }
 if (typeof window !== 'undefined') window.formatPersonName = formatPersonName;
 window.admin = window.admin || {
-  isAuthenticated: (_safeStorageGet(sessionStorage, "pondok_futsal_admin_auth") === "true" || _safeStorageGet(localStorage, "pondok_futsal_admin_auth") === "true"),
+  isAuthenticated: false,
   activeMatchId: null,
-  activeQuickMatchId: null,
-  adminPinHash: _safeStorageGet(sessionStorage, "pondok_futsal_admin_pin_hash") || _safeStorageGet(localStorage, "pondok_futsal_admin_pin_hash") || ""
+  activeQuickMatchId: null
 };
 
 class TournamentStore {
@@ -2514,9 +2513,6 @@ var app = window.app = Object.assign(window.app || {}, {
       if (data.config.hero_banner_image || data.config.heroBannerImage) {
         cfg.heroBannerImage = data.config.hero_banner_image || data.config.heroBannerImage;
       }
-      if (data.config.admin_pin_hash || data.config.adminPinHash) {
-        cfg.adminPinHash = data.config.admin_pin_hash || data.config.adminPinHash;
-      }
       this.store.data.config = cfg;
       try {
         this.renderHeader();
@@ -2688,7 +2684,7 @@ var app = window.app = Object.assign(window.app || {}, {
           ) {
             syncedMatches.push(localM);
             if (window.SupabaseService && typeof window.SupabaseService.syncMatch === 'function') {
-              window.SupabaseService.syncMatch(localM, window.admin.adminPinHash || "");
+              window.SupabaseService.syncMatch(localM);
             }
           }
         });

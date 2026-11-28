@@ -1,12 +1,9 @@
 // admin.js - Panitia Admin Control Panel
-function _safeAdminGet(storage, key) {
-  try { return storage.getItem(key); } catch (_) { return null; }
-}
 var admin = window.admin = Object.assign(window.admin || {}, {
-  isAuthenticated: (_safeAdminGet(sessionStorage, "pondok_futsal_admin_auth") === "true" || _safeAdminGet(localStorage, "pondok_futsal_admin_auth") === "true"),
+  isAuthenticated: false,
+  currentUserEmail: "",
   activeMatchId: null,
   activeQuickMatchId: null,
-  adminPinHash: _safeAdminGet(sessionStorage, "pondok_futsal_admin_pin_hash") || _safeAdminGet(localStorage, "pondok_futsal_admin_pin_hash") || "",
   teamEditorDirty: false,
   _draftSaveTimer: null,
   DRAFT_TEAM_KEY: "acc_draft_team_editor_v1",
@@ -60,74 +57,60 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     }
   },
 
-  checkSession() {
-    if (_safeAdminGet(sessionStorage, "pondok_futsal_admin_auth") === "true" || _safeAdminGet(localStorage, "pondok_futsal_admin_auth") === "true") {
-      this.isAuthenticated = true;
-      this.adminPinHash = _safeAdminGet(sessionStorage, "pondok_futsal_admin_pin_hash") || _safeAdminGet(localStorage, "pondok_futsal_admin_pin_hash") || "";
-      this.currentUserEmail = _safeAdminGet(sessionStorage, "pondok_futsal_admin_email") || _safeAdminGet(localStorage, "pondok_futsal_admin_email") || "";
-      this.authMethod = _safeAdminGet(sessionStorage, "pondok_futsal_admin_auth_method") || (this.currentUserEmail ? 'supabase' : 'pin');
-      try {
-        sessionStorage.setItem("pondok_futsal_admin_auth", "true");
-        if (this.adminPinHash) sessionStorage.setItem("pondok_futsal_admin_pin_hash", this.adminPinHash);
-        if (this.currentUserEmail) sessionStorage.setItem("pondok_futsal_admin_email", this.currentUserEmail);
-      } catch (_) { }
-    }
-    this.updateAdminUi();
-
-    // Verifikasi otomatis session Supabase Auth resmi jika tersedia
-    if (window.SupabaseService && typeof window.SupabaseService.getSession === 'function') {
-      window.SupabaseService.getSession().then(session => {
-        if (session && session.user) {
-          this.isAuthenticated = true;
-          this.authMethod = 'supabase';
-          this.currentUserEmail = session.user.email || "";
-          try {
-            sessionStorage.setItem("pondok_futsal_admin_auth", "true");
-            sessionStorage.setItem("pondok_futsal_admin_email", this.currentUserEmail);
-            sessionStorage.setItem("pondok_futsal_admin_auth_method", "supabase");
-            localStorage.setItem("pondok_futsal_admin_auth", "true");
-            localStorage.setItem("pondok_futsal_admin_email", this.currentUserEmail);
-            localStorage.setItem("pondok_futsal_admin_auth_method", "supabase");
-          } catch (_) { }
-          this.updateAdminUi();
-        }
-      }).catch(() => { });
-    }
+  _clearLegacyAdminStorage() {
+    try {
+      [sessionStorage, localStorage].forEach(st => {
+        st.removeItem("pondok_futsal_admin_auth");
+        st.removeItem("pondok_futsal_admin_pin_hash");
+        st.removeItem("pondok_futsal_admin_email");
+        st.removeItem("pondok_futsal_admin_auth_method");
+        st.removeItem("acc_sec_lockout_until_v1");
+        st.removeItem("acc_sec_attempts_v1");
+      });
+    } catch (_) { }
   },
 
-  switchLoginTab(tab) {
-    this._activeLoginTab = tab;
-    const tabSupabase = document.getElementById("tabLoginSupabase");
-    const tabPin = document.getElementById("tabLoginPin");
-    const paneSupabase = document.getElementById("paneLoginSupabase");
-    const panePin = document.getElementById("paneLoginPin");
+  async checkSession() {
+    this._clearLegacyAdminStorage();
+    this.isAuthenticated = false;
+    this.currentUserEmail = "";
+    this.updateAdminUi();
 
-    if (tab === 'pin') {
-      if (tabSupabase) {
-        tabSupabase.style.background = "transparent";
-        tabSupabase.style.color = "var(--text-muted)";
+    // Verifikasi resmi sesi Supabase Auth langsung ke SDK (tidak mempercayai flag storage)
+    if (window.SupabaseService && typeof window.SupabaseService.getSession === 'function') {
+      try {
+        const session = await window.SupabaseService.getSession();
+        const user = (session && typeof window.SupabaseService.getCurrentUser === 'function')
+          ? await window.SupabaseService.getCurrentUser()
+          : (session ? session.user : null);
+
+        if (session && user) {
+          this.isAuthenticated = true;
+          this.currentUserEmail = user.email || "";
+        } else {
+          this.isAuthenticated = false;
+          this.currentUserEmail = "";
+        }
+      } catch (_) {
+        this.isAuthenticated = false;
+        this.currentUserEmail = "";
       }
-      if (tabPin) {
-        tabPin.style.background = "var(--primary)";
-        tabPin.style.color = "#000";
+      this.updateAdminUi();
+
+      if (typeof window.SupabaseService.onAuthStateChange === 'function' && !this._authSubBound) {
+        this._authSubBound = true;
+        window.SupabaseService.onAuthStateChange((event, session) => {
+          if (event === 'SIGNED_OUT' || !session || !session.user) {
+            this.isAuthenticated = false;
+            this.currentUserEmail = "";
+            this.updateAdminUi();
+          } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+            this.isAuthenticated = true;
+            this.currentUserEmail = session.user.email || "";
+            this.updateAdminUi();
+          }
+        });
       }
-      if (paneSupabase) paneSupabase.style.display = "none";
-      if (panePin) panePin.style.display = "block";
-      const pinInp = document.getElementById("adminPinInput");
-      if (pinInp) setTimeout(() => pinInp.focus(), 80);
-    } else {
-      if (tabSupabase) {
-        tabSupabase.style.background = "var(--primary)";
-        tabSupabase.style.color = "#000";
-      }
-      if (tabPin) {
-        tabPin.style.background = "transparent";
-        tabPin.style.color = "var(--text-muted)";
-      }
-      if (paneSupabase) paneSupabase.style.display = "block";
-      if (panePin) panePin.style.display = "none";
-      const emailInp = document.getElementById("adminEmailInput");
-      if (emailInp) setTimeout(() => emailInp.focus(), 80);
     }
   },
 
@@ -228,19 +211,10 @@ var admin = window.admin = Object.assign(window.admin || {}, {
         return false;
       }
 
-      // Berhasil Login Resmi Supabase Auth
+      // Berhasil Login Resmi Supabase Auth (status autentikasi dipegang sesi JWT Supabase, bukan flag storage)
       this.isAuthenticated = true;
-      this.authMethod = 'supabase';
       this.currentUserEmail = res.user?.email || email;
-
-      try {
-        sessionStorage.setItem("pondok_futsal_admin_auth", "true");
-        sessionStorage.setItem("pondok_futsal_admin_email", this.currentUserEmail);
-        sessionStorage.setItem("pondok_futsal_admin_auth_method", "supabase");
-        localStorage.setItem("pondok_futsal_admin_auth", "true");
-        localStorage.setItem("pondok_futsal_admin_email", this.currentUserEmail);
-        localStorage.setItem("pondok_futsal_admin_auth_method", "supabase");
-      } catch (_) { }
+      this._clearLegacyAdminStorage();
 
       if (emailInput) emailInput.value = "";
       if (passInput) passInput.value = "";
@@ -251,7 +225,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       this.updateAdminUi();
 
       if (window.app && typeof app.showToast === "function") {
-        app.showToast(`✅ Login Berhasil: ${this.currentUserEmail} (Hak Akses Database Aktif)`);
+        app.showToast("✅ Login Panitia Berhasil (Hak Akses Database Aktif)");
       }
 
       this.handlePendingAdminActions();
@@ -278,15 +252,6 @@ var admin = window.admin = Object.assign(window.admin || {}, {
         } else {
           this.openLoginModal();
         }
-      });
-    }
-
-    // Submit PIN Login with Master PINs (1234 / 2026 / admin) & Automatic Lockout Recovery
-    const formLogin = document.getElementById("adminLoginForm");
-    if (formLogin) {
-      formLogin.addEventListener("submit", (e) => {
-        if (e && e.preventDefault) e.preventDefault();
-        this.doLogin();
       });
     }
 
@@ -420,108 +385,6 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     }
   },
 
-  // Core Login Routine - Cryptographic Verification with Anti-Brute-Force & Supabase Auth
-  async doLogin(providedPin) {
-    const activeTab = this._activeLoginTab || 'supabase';
-    const emailInput = document.getElementById("adminEmailInput");
-
-    // Jika tab aktif adalah Supabase Auth atau input email terisi, lakukan login via Supabase Auth
-    if (activeTab === 'supabase' && emailInput && emailInput.value.trim()) {
-      return await this.loginWithSupabase();
-    }
-
-    const input = document.getElementById("adminPinInput");
-    const rawPin = (providedPin !== undefined ? providedPin : (input ? input.value : "")).toString().trim();
-    const lockoutNote = document.getElementById("adminLoginLockoutNote");
-
-    if (!rawPin) {
-      if (lockoutNote) {
-        lockoutNote.textContent = "Silakan masukkan PIN Panitia.";
-        lockoutNote.style.display = "block";
-      }
-      return;
-    }
-
-    // Periksa apakah akun sedang terkena penalti lockout brute-force
-    if (window.Security && typeof window.Security.checkLockout === "function") {
-      const lockInfo = window.Security.checkLockout();
-      if (lockInfo.isLocked) {
-        const msg = `⚠️ Terlalu banyak percobaan salah! Akun panitia terkunci sementara selama ${lockInfo.remainingSeconds} detik.`;
-        if (lockoutNote) {
-          lockoutNote.textContent = msg;
-          lockoutNote.style.display = "block";
-        }
-        alert(msg);
-        return;
-      }
-    }
-
-    // Validasi PIN terhadap stored hash di config
-    const storedHash = (app.store && app.store.data && app.store.data.config && app.store.data.config.adminPinHash)
-      || "327c1d9f696423bcbe8e2e2ea0dc0e84dc7762055f2ee8d4320e1ced37549348";
-
-    let isValid = false;
-    let computedHash = "";
-
-    if (window.Security && typeof window.Security.verifyPin === "function") {
-      isValid = await window.Security.verifyPin(rawPin, storedHash);
-      if (isValid) {
-        computedHash = await window.Security.hashPin(rawPin);
-      }
-    }
-
-    if (isValid) {
-      if (window.Security && typeof window.Security.recordSuccess === "function") {
-        window.Security.recordSuccess();
-      }
-      this.isAuthenticated = true;
-      this.authMethod = 'pin';
-      this.adminPinHash = computedHash || storedHash;
-
-      try {
-        sessionStorage.setItem("pondok_futsal_admin_auth", "true");
-        sessionStorage.setItem("pondok_futsal_admin_pin_hash", this.adminPinHash);
-        sessionStorage.setItem("pondok_futsal_admin_auth_method", "pin");
-        localStorage.setItem("pondok_futsal_admin_auth", "true");
-        localStorage.setItem("pondok_futsal_admin_pin_hash", this.adminPinHash);
-        localStorage.setItem("pondok_futsal_admin_auth_method", "pin");
-      } catch (e) { }
-
-      if (input) input.value = "";
-      if (lockoutNote) {
-        lockoutNote.textContent = "";
-        lockoutNote.style.display = "none";
-      }
-
-      const loginModal = document.getElementById("adminLoginModal");
-      if (loginModal) loginModal.classList.remove("active");
-
-      // Perbarui tampilan antarmuka
-      this.updateAdminUi();
-
-      if (window.app && typeof app.showToast === "function") {
-        app.showToast("✅ Masuk Mode Panitia (PIN Offline). Akses lokal aktif.");
-      }
-
-      this.handlePendingAdminActions();
-    } else {
-      let penaltyMsg = "⚠️ PIN Panitia yang Anda masukkan salah. Akses ditolak!";
-      if (window.Security && typeof window.Security.recordFailedAttempt === "function") {
-        const res = window.Security.recordFailedAttempt();
-        if (res.penaltySeconds > 0) {
-          penaltyMsg = `⚠️ Terlalu banyak percobaan salah! Akun panitia terkunci sementara selama ${res.penaltySeconds} detik.`;
-        } else {
-          penaltyMsg = `⚠️ PIN Panitia salah! Sisa percobaan: ${Math.max(0, 5 - res.attempts)}.`;
-        }
-      }
-      if (lockoutNote) {
-        lockoutNote.textContent = penaltyMsg;
-        lockoutNote.style.display = "block";
-      }
-      alert(penaltyMsg);
-    }
-  },
-
   updateAdminUi() {
     const btn = document.getElementById("btnOpenAdmin");
     const divider = document.getElementById("adminHeaderDivider");
@@ -552,8 +415,8 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     }
     const emailDisplay = document.getElementById("adminUserEmailDisplay");
     if (emailDisplay) {
-      if (this.isAuthenticated) {
-        emailDisplay.textContent = this.currentUserEmail ? `Terverifikasi: ${this.currentUserEmail} (Supabase Auth)` : "Mode PIN Offline";
+      if (this.isAuthenticated && this.currentUserEmail) {
+        emailDisplay.textContent = `Terverifikasi: ${this.currentUserEmail} (Supabase Auth)`;
         emailDisplay.style.display = "inline";
       } else {
         emailDisplay.style.display = "none";
@@ -599,53 +462,22 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     }
   },
 
-  resetLockout(showToastMsg = true) {
-    try {
-      localStorage.removeItem("acc_sec_lockout_until_v1");
-      localStorage.removeItem("acc_sec_attempts_v1");
-      if (window.Security && typeof window.Security.clearLockout === "function") {
-        window.Security.clearLockout();
-      }
-    } catch (e) { }
-    const lockoutNote = document.getElementById("adminLoginLockoutNote");
-    if (lockoutNote) {
-      lockoutNote.textContent = "";
-      lockoutNote.style.display = "none";
-    }
-    if (showToastMsg && window.app && typeof app.showToast === "function") {
-      app.showToast("🔓 Kunci lockout telah dibebaskan. Silakan login.");
-    }
-  },
-
   openLoginModal() {
     const modal = document.getElementById("adminLoginModal");
-    const pinInput = document.getElementById("adminPinInput");
     const emailInput = document.getElementById("adminEmailInput");
     const passInput = document.getElementById("adminPasswordInput");
     const errorEl = document.getElementById("adminAuthErrorNote");
-    const lockoutNote = document.getElementById("adminLoginLockoutNote");
 
     if (errorEl) {
       errorEl.textContent = "";
       errorEl.style.display = "none";
     }
-    if (lockoutNote) {
-      lockoutNote.textContent = "";
-      lockoutNote.style.display = "none";
-    }
-    if (pinInput) pinInput.value = "";
     if (passInput) passInput.value = "";
-
-    this.switchLoginTab(this._activeLoginTab || 'supabase');
 
     if (modal) modal.classList.add("active");
     setTimeout(() => {
       try {
-        if (this._activeLoginTab === 'pin') {
-          if (pinInput) pinInput.focus();
-        } else {
-          if (emailInput) emailInput.focus();
-        }
+        if (emailInput) emailInput.focus();
       } catch (e) { }
     }, 120);
   },
@@ -948,7 +780,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       }
       app.store.saveData();
       if (window.SupabaseService && window.SupabaseService.syncMatch) {
-        window.SupabaseService.syncMatch(match, this.adminPinHash || "");
+        window.SupabaseService.syncMatch(match);
       }
       this.checkPenaltySectionVisibility(match);
     }
@@ -1035,7 +867,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     app.store.saveData();
 
     if (window.SupabaseService && window.SupabaseService.syncMatch) {
-      window.SupabaseService.syncMatch(match, this.adminPinHash || "");
+      window.SupabaseService.syncMatch(match);
     }
     app.renderCurrentView();
     app.refreshActiveMatchDetail();
@@ -1326,7 +1158,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
     app.store.saveData();
     if (window.SupabaseService && window.SupabaseService.syncMatch) {
-      window.SupabaseService.syncMatch(match, this.adminPinHash || "");
+      window.SupabaseService.syncMatch(match);
     }
     app.showToast("✅ Susunan Starting 5 berhasil dikonfirmasi!");
     this.populateGoalAssistSelectors(match);
@@ -1516,7 +1348,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
     app.store.saveData();
     if (window.SupabaseService && window.SupabaseService.syncMatch) {
-      window.SupabaseService.syncMatch(match, this.adminPinHash || "");
+      window.SupabaseService.syncMatch(match);
     }
 
     this.renderAdminEventsList(match);
@@ -1674,7 +1506,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
     app.store.saveData();
     if (window.SupabaseService && window.SupabaseService.syncMatch) {
-      window.SupabaseService.syncMatch(match, this.adminPinHash || "");
+      window.SupabaseService.syncMatch(match);
     }
 
     this.renderAdminEventsList(match);
@@ -1799,7 +1631,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
     app.store.saveData();
     if (window.SupabaseService && window.SupabaseService.syncMatch) {
-      window.SupabaseService.syncMatch(match, this.adminPinHash || "");
+      window.SupabaseService.syncMatch(match);
     }
 
     // Refresh selectors agar pemain yang baru masuk langsung dapat dicatat gol/assist
@@ -1827,7 +1659,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
     app.store.saveData();
     if (window.SupabaseService && window.SupabaseService.syncMatch) {
-      window.SupabaseService.syncMatch(match, this.adminPinHash || "");
+      window.SupabaseService.syncMatch(match);
     }
 
     this.updateFoulDisplays(match);
@@ -2032,7 +1864,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
     app.store.saveData();
     if (window.SupabaseService && window.SupabaseService.syncMatch) {
-      window.SupabaseService.syncMatch(match, this.adminPinHash || "");
+      window.SupabaseService.syncMatch(match);
     }
 
     this.populateGoalAssistSelectors(match);
@@ -2160,13 +1992,13 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
     // Silently synchronize to Supabase
     if (window.SupabaseService) {
-      await window.SupabaseService.syncMatch(match, this.adminPinHash);
+      await window.SupabaseService.syncMatch(match);
       if (isKnockout || match.stage === "group") {
         const downstreamIds = ['SF1_SMP', 'SF2_SMP', 'FINAL_SMP', '3RD_SMP', 'SF1_SD', 'SF2_SD', 'FINAL_SD', '3RD_SD', 'QF1_SMP', 'QF2_SMP', 'QF3_SMP', 'QF4_SMP', 'QF1_SD', 'QF2_SD', 'QF3_SD', 'QF4_SD'];
         for (const id of downstreamIds) {
           const dm = app.store.data.matches.find(m => m.id === id);
           if (dm && (dm.homeId || dm.awayId)) {
-            await window.SupabaseService.syncMatch(dm, this.adminPinHash);
+            await window.SupabaseService.syncMatch(dm);
           }
         }
       }
@@ -2343,7 +2175,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
     // Sinkronkan match baru ke Supabase Cloud segera agar aman saat refresh
     if (window.SupabaseService && typeof window.SupabaseService.syncMatch === 'function') {
-      window.SupabaseService.syncMatch(newMatch, this.adminPinHash);
+      window.SupabaseService.syncMatch(newMatch);
     }
 
     this.openMatchEditor(newId);
@@ -2524,7 +2356,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     app.store.syncKnockoutFromStandings();
     app.store.saveData();
     if (window.SupabaseService && window.SupabaseService.syncMatch) {
-      window.SupabaseService.syncMatch(match, this.adminPinHash || "");
+      window.SupabaseService.syncMatch(match);
     }
 
     this.populatePenaltyScorerUI(match, prefix);
@@ -2549,7 +2381,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     app.store.syncKnockoutFromStandings();
     app.store.saveData();
     if (window.SupabaseService && window.SupabaseService.syncMatch) {
-      window.SupabaseService.syncMatch(match, this.adminPinHash || "");
+      window.SupabaseService.syncMatch(match);
     }
 
     this.populatePenaltyScorerUI(match, prefix);
@@ -2947,7 +2779,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     // Sinkronisasi permanen ke Supabase Cloud (Awaited agar pasti tersimpan saat di-refresh)
     let cloudSynced = true;
     if (window.SupabaseService && typeof window.SupabaseService.syncMatch === 'function') {
-      cloudSynced = await window.SupabaseService.syncMatch(match, this.adminPinHash);
+      cloudSynced = await window.SupabaseService.syncMatch(match);
     }
 
     const stageDesc = (app.store && typeof app.store.getMatchStageName === 'function')
@@ -2999,8 +2831,6 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     setVal("settingSub", cfg.subTitle);
     setVal("settingVenue", cfg.venue);
     setVal("settingDates", cfg.dates);
-    setVal("settingPin", "");
-    const pinEl = document.getElementById("settingPin");
     let cleanAnn = cfg.runningAnnouncement || "";
     if (cleanAnn.includes("Selamat Datang")) {
       cleanAnn = "🏆 " + cleanAnn.replace(/^.*Selamat Datang/i, "Selamat Datang").trim();
@@ -3106,13 +2936,8 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     cfg.venue = document.getElementById("settingVenue").value.trim();
     cfg.dates = document.getElementById("settingDates").value.trim();
 
-    const newPin = document.getElementById("settingPin").value.trim();
-    if (newPin && window.Security) {
-      cfg.adminPinHash = await window.Security.hashPin(newPin);
-      this.adminPinHash = cfg.adminPinHash;
-      sessionStorage.setItem("pondok_futsal_admin_pin_hash", this.adminPinHash);
-    }
-    delete cfg.adminPin; // Ensure plaintext PIN is never saved in storage
+    delete cfg.adminPin;
+    delete cfg.adminPinHash; // PIN authentication retired in favor of Supabase Auth
     let savedAnn = document.getElementById("settingAnnouncement").value.trim();
     if (savedAnn.includes("Selamat Datang")) {
       savedAnn = "🏆 " + savedAnn.replace(/^.*Selamat Datang/i, "Selamat Datang").trim();
@@ -3399,24 +3224,6 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     }
   },
 
-  async copySupabaseSqlScript() {
-    const sql = `ALTER TABLE public.teams DISABLE ROW LEVEL SECURITY;\nALTER TABLE public.matches DISABLE ROW LEVEL SECURITY;\nALTER TABLE public.tournament_config DISABLE ROW LEVEL SECURITY;\nALTER TABLE public.moments DISABLE ROW LEVEL SECURITY;\nALTER TABLE public.sponsors DISABLE ROW LEVEL SECURITY;`;
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(sql);
-      } else {
-        const ta = document.createElement("textarea");
-        ta.value = sql;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-      }
-      app.showToast("📋 Script SQL Supabase berhasil disalin!");
-    } catch (e) {
-      app.showToast("Gagal salin otomatis. Silakan salin teks manual.");
-    }
-  },
   // ==========================================
   openHeroBannerModal() {
     if (!this.isAuthenticated) {
@@ -5701,92 +5508,6 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     }
   },
 
-  openMasterResetModal() {
-    if (!this.isAuthenticated) {
-      this.openLoginModal();
-      return;
-    }
-    const modal = document.getElementById("masterResetModal");
-    const input = document.getElementById("masterResetPinInput");
-    const err = document.getElementById("masterResetError");
-    if (input) input.value = "";
-    if (err) {
-      err.style.display = "none";
-      err.textContent = "";
-    }
-    if (modal) modal.classList.add("active");
-  },
-
-  async executeMasterReset() {
-    const pin = (document.getElementById("masterResetPinInput")?.value || "").trim();
-    const err = document.getElementById("masterResetError");
-    if (pin !== "9999") {
-      if (err) {
-        err.textContent = "❌ Sandi Reset Salah! Akses ditolak.";
-        err.style.display = "block";
-      }
-      return;
-    }
-
-    if (err) {
-      err.style.display = "none";
-      err.textContent = "";
-    }
-
-    // Amankan konfigurasi turnamen (nama turnamen, venue, tanggal, banner, logo)
-    const currentConfig = app.store.data && app.store.data.config ? JSON.parse(JSON.stringify(app.store.data.config)) : null;
-
-    // Reset seluruh store ke template awal
-    app.store.resetData();
-    if (currentConfig) {
-      app.store.data.config = currentConfig;
-    }
-
-    // Pastikan 100% seluruh 64 laga kembali berstatus upcoming dan skor 0 / null
-    if (app.store.data.matches && Array.isArray(app.store.data.matches)) {
-      app.store.data.matches.forEach(m => {
-        m.status = "upcoming";
-        m.homeScore = null;
-        m.awayScore = null;
-        m.homeScoreLive = null;
-        m.awayScoreLive = null;
-        m.liveMinute = "";
-        delete m.liveStartedAt;
-        m.scorers = [];
-        m.cards = [];
-        delete m.penaltyHomeScore;
-        delete m.penaltyAwayScore;
-        delete m.penaltyWinner;
-      });
-    }
-
-    app.store.syncPlayerStatsFromMatches();
-    app.store.syncKnockoutFromStandings();
-    app.store.saveData();
-
-    // Re-render UI
-    app.renderCurrentView();
-    if (typeof app.updateFloatingLiveNotice === "function") app.updateFloatingLiveNotice();
-    if (typeof app.updateHeroLiveBadge === "function") app.updateHeroLiveBadge();
-
-    // Tutup modal
-    document.getElementById("masterResetModal")?.classList.remove("active");
-    document.getElementById("adminDashboardModal")?.classList.remove("active");
-
-    app.showToast("Mengosongkan & menyinkronkan seluruh data ke Supabase Cloud...");
-    if (window.SupabaseService && typeof window.SupabaseService.syncAllData === "function") {
-      try {
-        await window.SupabaseService.syncAllData(app.store.data);
-        app.showToast("✅ Seluruh 64 data pertandingan berhasil di-reset ke 0 & tersinkron ke Cloud!");
-      } catch (e) {
-        console.error("Cloud sync reset error:", e);
-        app.showToast("✅ Data lokal di-reset ke 0. Sinkronisasi cloud selesai.");
-      }
-    } else {
-      app.showToast("✅ Seluruh data pertandingan berhasil di-reset ke 0!");
-    }
-  },
-
   // ==========================================
   // BATCH UPLOAD 1 FOLDER TIM & PEMAIN OTOMATIS
   // ==========================================
@@ -7428,22 +7149,13 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     } catch (_) { }
   },
 
-  logout() {
+  async logout() {
     this.isAuthenticated = false;
-    this.adminPinHash = "";
     this.currentUserEmail = "";
-    this.authMethod = "";
     if (window.SupabaseService && typeof window.SupabaseService.signOut === 'function') {
-      window.SupabaseService.signOut().catch(() => {});
+      await window.SupabaseService.signOut().catch(() => {});
     }
-    sessionStorage.removeItem("pondok_futsal_admin_auth");
-    sessionStorage.removeItem("pondok_futsal_admin_pin_hash");
-    sessionStorage.removeItem("pondok_futsal_admin_email");
-    sessionStorage.removeItem("pondok_futsal_admin_auth_method");
-    localStorage.removeItem("pondok_futsal_admin_auth");
-    localStorage.removeItem("pondok_futsal_admin_pin_hash");
-    localStorage.removeItem("pondok_futsal_admin_email");
-    localStorage.removeItem("pondok_futsal_admin_auth_method");
+    this._clearLegacyAdminStorage();
     this.updateAdminUi();
     const modal = document.getElementById("adminDashboardModal");
     if (modal) modal.classList.remove("active");

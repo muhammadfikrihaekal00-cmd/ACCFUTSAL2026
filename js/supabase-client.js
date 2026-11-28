@@ -184,7 +184,7 @@
           return { ok: false, error: error.message };
         }
 
-        console.log('🔐 [Supabase Auth] Sukses Login Panitia:', data.user?.email, '(Role:', data.user?.role || 'authenticated', ')');
+        console.log('🔐 [Supabase Auth] Login panitia berhasil.');
         return {
           ok: true,
           user: data.user,
@@ -231,6 +231,55 @@
       } catch (_) {
         return null;
       }
+    }
+
+    _isAuthOrPermissionError(err) {
+      if (!err) return false;
+      const status = Number(err.status || err.statusCode || 0);
+      const code = String(err.code || '');
+      const msg = String(err.message || err.error_description || '').toLowerCase();
+      return (
+        status === 401 ||
+        status === 403 ||
+        code === '42501' ||
+        code === 'PGRST301' ||
+        msg.includes('jwt') ||
+        msg.includes('row-level security') ||
+        msg.includes('permission denied') ||
+        msg.includes('unauthorized') ||
+        msg.includes('not authorized')
+      );
+    }
+
+    _notifyWriteError(err, actionLabel = 'Menyimpan data') {
+      const isAuthErr = this._isAuthOrPermissionError(err);
+      const msg = isAuthErr
+        ? `🔒 ${actionLabel} gagal: sesi habis / bukan admin (401/403). Silakan login ulang.`
+        : `⚠️ ${actionLabel} gagal: ${(err && err.message) ? err.message : 'kesalahan database'}`;
+      this.lastError = msg;
+      console.warn(`[Supabase] ${msg}`);
+      if (isAuthErr && window.app && typeof window.app.showToast === 'function') {
+        window.app.showToast(msg);
+      }
+      return msg;
+    }
+
+    async _requireAdminSession(actionLabel = 'Menyimpan data') {
+      if ((!this.client || !this.isConfigured) && window.supabase) this.init();
+      if (!this.client || !this.isConfigured) {
+        this.lastError = 'Supabase belum terhubung.';
+        return null;
+      }
+      const session = await this.getSession();
+      if (!session || !session.access_token) {
+        const msg = `🔒 ${actionLabel} ditolak: sesi habis / belum login panitia.`;
+        this.lastError = msg;
+        if (window.app && typeof window.app.showToast === 'function') {
+          window.app.showToast(msg);
+        }
+        return null;
+      }
+      return session;
     }
 
     onAuthStateChange(callback) {
@@ -421,6 +470,9 @@
 
         if (configListRes && configListRes.data && Array.isArray(configListRes.data)) {
           mainConfig = configListRes.data.find(c => c.id === 'config_main') || configListRes.data[0] || null;
+          if (mainConfig && 'admin_pin_hash' in mainConfig) {
+            delete mainConfig.admin_pin_hash;
+          }
           const metaRow = configListRes.data.find(c => c.id === 'team_meta_registry');
           if (metaRow && metaRow.rules_text) {
             try {
@@ -528,8 +580,8 @@
     }
 
     // Push Match Score with Security Validation & Direct Realtime Cloud Sync
-    async syncMatch(match, pinHash) {
-      if (!this.client || !this.isConfigured) return false;
+    async syncMatch(match) {
+      if (!(await this._requireAdminSession('Simpan pertandingan'))) return false;
       if (!match || !match.id || typeof match.id !== 'string') return false;
 
       // Filter ketat: Registry config, ID tim, atau phantom duplicate BUKAN pertandingan valid!
@@ -611,44 +663,46 @@
           .upsert(upsertPayload, { onConflict: 'id' });
 
         if (upsertErr) {
-          console.error('[Supabase] syncMatch upsert error:', upsertErr);
+          this._notifyWriteError(upsertErr, 'Simpan pertandingan');
+          if (this._isAuthOrPermissionError(upsertErr)) return false;
           // Fallback coba update
           const { error: updateErr } = await this.client
             .from('matches')
             .update(upsertPayload)
             .eq('id', match.id);
           if (updateErr) {
-            console.error('[Supabase] syncMatch update error:', updateErr);
+            this._notifyWriteError(updateErr, 'Update pertandingan');
             return false;
           }
         }
 
         return true;
       } catch (e) {
-        console.error('[Supabase] syncMatch error:', e);
+        this._notifyWriteError(e, 'Simpan pertandingan');
         return false;
       }
     }
 
     // Delete Match from Supabase
     async deleteMatch(matchId) {
-      if (!this.client || !this.isConfigured || !matchId) return false;
+      if (!matchId) return false;
+      if (!(await this._requireAdminSession('Hapus pertandingan'))) return false;
       try {
         const { error } = await this.client.from('matches').delete().eq('id', matchId);
         if (error) {
-          console.error('[Supabase] deleteMatch error:', error);
+          this._notifyWriteError(error, 'Hapus pertandingan');
           return false;
         }
         return true;
       } catch (e) {
-        console.error('[Supabase] deleteMatch error:', e);
+        this._notifyWriteError(e, 'Hapus pertandingan');
         return false;
       }
     }
 
     // Push Config Data
     async syncConfig(config) {
-      if (!this.client || !this.isConfigured) return false;
+      if (!(await this._requireAdminSession('Simpan pengaturan turnamen'))) return false;
       try {
         const payload = {
           id: 'config_main',
@@ -669,17 +723,26 @@
           delete payload.youtube_live_url;
           delete payload.youtube_live_title;
           const { error: retryErr } = await this.client.from('tournament_config').upsert(payload);
-          return !retryErr;
+          if (retryErr) {
+            this._notifyWriteError(retryErr, 'Simpan pengaturan turnamen');
+            return false;
+          }
+          return true;
         }
-        return !error;
+        if (error) {
+          this._notifyWriteError(error, 'Simpan pengaturan turnamen');
+          return false;
+        }
+        return true;
       } catch (e) {
+        this._notifyWriteError(e, 'Simpan pengaturan turnamen');
         return false;
       }
     }
 
     // Push MVP Spotlight Registry (Multiple MVPs Carousel Sync)
     async syncMvpList(mvpList) {
-      if (!this.client || !this.isConfigured) return false;
+      if (!(await this._requireAdminSession('Simpan MVP'))) return false;
       try {
         const cleanList = Array.isArray(mvpList) ? mvpList : [];
         const payload = {
@@ -689,19 +752,20 @@
         };
         const { error } = await this.client.from('tournament_config').upsert(payload);
         if (error) {
-          console.warn('[Supabase] syncMvpList error:', error);
+          this._notifyWriteError(error, 'Simpan MVP');
           return false;
         }
         return true;
       } catch (err) {
-        console.warn('[Supabase] syncMvpList exception:', err);
+        this._notifyWriteError(err, 'Simpan MVP');
         return false;
       }
     }
 
     // Push Team Logo to Dedicated Registry Table
     async syncTeamLogo(teamId, logoUrl) {
-      if (!this.client || !this.isConfigured || !teamId) return false;
+      if (!teamId) return false;
+      if (!(await this._requireAdminSession('Simpan logo tim'))) return false;
       try {
         const { data } = await this.client
           .from('tournament_config')
@@ -723,20 +787,21 @@
             rules_text: JSON.stringify(registry),
             updated_at: new Date().toISOString()
           });
-        if (!error) {
-          try { localStorage.setItem('acc_team_logos_cache', JSON.stringify(registry)); } catch (_) { }
+        if (error) {
+          this._notifyWriteError(error, 'Simpan logo tim');
+          return false;
         }
-        return !error;
+        try { localStorage.setItem('acc_team_logos_cache', JSON.stringify(registry)); } catch (_) { }
+        return true;
       } catch (e) {
-        console.warn("syncTeamLogo notice:", e);
+        this._notifyWriteError(e, 'Simpan logo tim');
         return false;
       }
     }
 
     // Push Team Metadata (Category & Instansi) to Dedicated Registry Row in tournament_config
     async syncTeamMeta(teamId, category, instansi) {
-      if ((!this.client || !this.isConfigured) && window.supabase) this.init();
-      if (!this.client || !this.isConfigured) return false;
+      if (!(await this._requireAdminSession('Simpan metadata tim'))) return false;
       try {
         const { data: existing } = await this.client
           .from('tournament_config')
@@ -762,25 +827,24 @@
             updated_at: new Date().toISOString()
           });
         if (error) {
-          console.warn("syncTeamMeta notice:", error.message);
-          this.lastError = error.message;
+          this._notifyWriteError(error, 'Simpan metadata tim');
+          return false;
         }
-        return !error;
+        return true;
       } catch (e) {
-        console.warn("syncTeamMeta notice:", e);
+        this._notifyWriteError(e, 'Simpan metadata tim');
         return false;
       }
     }
 
     // Delete Team from Supabase Online Database (+ cleanup team_meta_registry)
     async deleteTeam(teamId) {
-      if ((!this.client || !this.isConfigured) && window.supabase) this.init();
-      if (!this.client || !this.isConfigured || !teamId) return false;
+      if (!teamId) return false;
+      if (!(await this._requireAdminSession('Hapus tim'))) return false;
       try {
         const { error } = await this.client.from('teams').delete().eq('id', teamId);
         if (error) {
-          console.warn("Supabase deleteTeam notice:", error.message);
-          this.lastError = error.message;
+          this._notifyWriteError(error, 'Hapus tim');
           return false;
         }
         // Bersihkan entri metadata tim dari team_meta_registry
@@ -813,13 +877,7 @@
 
     // Push Team Data (100% Online Sync: public.teams + team_meta_registry + team_logos_registry)
     async syncTeam(team) {
-      if ((!this.client || !this.isConfigured) && window.supabase) {
-        this.init();
-      }
-      if (!this.client || !this.isConfigured) {
-        this.lastError = "Supabase belum terhubung";
-        return false;
-      }
+      if (!(await this._requireAdminSession('Simpan data tim'))) return false;
       try {
         let existingRem = null;
         try {
@@ -875,8 +933,7 @@
         const { error } = await this.client.from('teams').upsert(payload);
 
         if (error) {
-          console.warn("Supabase syncTeam error:", error.message);
-          this.lastError = error.message;
+          this._notifyWriteError(error, 'Simpan data tim');
           return false;
         }
 
@@ -890,15 +947,15 @@
 
         return true;
       } catch (e) {
-        this.lastError = e && e.message ? e.message : String(e);
+        this._notifyWriteError(e, 'Simpan data tim');
         return false;
       }
     }
 
     // Push Entire Tournament Dataset to Supabase with Intelligent Cooperative Merging
     async syncAllData(data) {
-      if (!this.client || !this.isConfigured) {
-        return { ok: false, message: "Klien Supabase belum terkonfigurasi." };
+      if (!(await this._requireAdminSession('Sinkronisasi penuh'))) {
+        return { ok: false, isAuthError: true, message: this.lastError || "Sesi habis / belum login panitia." };
       }
       try {
         // 1. Teams
@@ -1026,8 +1083,9 @@
 
           let { error: teamErr } = await this.client.from('teams').upsert(teamsPayload);
           if (teamErr) {
-            const isRls = teamErr.code === '42501' || (teamErr.message && teamErr.message.includes('row-level security'));
-            return { ok: false, message: teamErr.message, isRls: isRls, table: 'teams' };
+            const isRls = this._isAuthOrPermissionError(teamErr);
+            const msg = this._notifyWriteError(teamErr, 'Sinkronisasi tim');
+            return { ok: false, message: msg, isRls: isRls, table: 'teams' };
           }
         }
 
@@ -1067,8 +1125,9 @@
             matchErr = retry.error;
           }
           if (matchErr) {
-            const isRls = matchErr.code === '42501' || (matchErr.message && matchErr.message.includes('row-level security'));
-            return { ok: false, message: matchErr.message, isRls: isRls, table: 'matches' };
+            const isRls = this._isAuthOrPermissionError(matchErr);
+            const msg = this._notifyWriteError(matchErr, 'Sinkronisasi pertandingan');
+            return { ok: false, message: msg, isRls: isRls, table: 'matches' };
           }
         }
 
@@ -1088,8 +1147,9 @@
             updated_at: new Date().toISOString()
           });
           if (cfgErr) {
-            const isRls = cfgErr.code === '42501' || (cfgErr.message && cfgErr.message.includes('row-level security'));
-            return { ok: false, message: cfgErr.message, isRls: isRls, table: 'tournament_config' };
+            const isRls = this._isAuthOrPermissionError(cfgErr);
+            const msg = this._notifyWriteError(cfgErr, 'Sinkronisasi konfigurasi');
+            return { ok: false, message: msg, isRls: isRls, table: 'tournament_config' };
           }
         }
 
@@ -1101,7 +1161,8 @@
 
     // Push Moment Data
     async syncMoment(moment) {
-      if (!this.client || !this.isConfigured || !moment || !moment.id) return false;
+      if (!moment || !moment.id) return false;
+      if (!(await this._requireAdminSession('Simpan momen'))) return false;
       try {
         const imgUrl = moment.image || moment.media_url || moment.mediaUrl || '';
         const payload = {
@@ -1117,30 +1178,37 @@
           created_at: moment.created_at || new Date().toISOString()
         };
         const { error } = await this.client.from('moments').upsert(payload);
-        if (error) console.warn('[Supabase] syncMoment table notice:', error);
-        return !error;
+        if (error) {
+          this._notifyWriteError(error, 'Simpan momen');
+          return false;
+        }
+        return true;
       } catch (e) {
-        console.warn('[Supabase] syncMoment exception:', e);
+        this._notifyWriteError(e, 'Simpan momen');
         return false;
       }
     }
 
     // Delete Moment from Supabase Cloud
     async deleteMoment(momentId) {
-      if (!this.client || !this.isConfigured || !momentId) return false;
+      if (!momentId) return false;
+      if (!(await this._requireAdminSession('Hapus momen'))) return false;
       try {
         const { error } = await this.client.from('moments').delete().eq('id', momentId);
-        if (error) console.warn('[Supabase] deleteMoment table notice:', error);
-        return !error;
+        if (error) {
+          this._notifyWriteError(error, 'Hapus momen');
+          return false;
+        }
+        return true;
       } catch (e) {
-        console.warn('[Supabase] deleteMoment exception:', e);
+        this._notifyWriteError(e, 'Hapus momen');
         return false;
       }
     }
 
     // Push Moments Registry Backup to tournament_config (Guarantees multi-device persistence without inflating payload)
     async syncMomentsList(momentsList) {
-      if (!this.client || !this.isConfigured) return false;
+      if (!(await this._requireAdminSession('Simpan daftar momen'))) return false;
       try {
         const cleanList = Array.isArray(momentsList) ? momentsList.map(m => ({
           ...m,
@@ -1154,17 +1222,20 @@
           updated_at: new Date().toISOString()
         };
         const { error } = await this.client.from('tournament_config').upsert(payload);
-        if (error) console.warn('[Supabase] syncMomentsList error:', error);
-        return !error;
+        if (error) {
+          this._notifyWriteError(error, 'Simpan daftar momen');
+          return false;
+        }
+        return true;
       } catch (err) {
-        console.warn('[Supabase] syncMomentsList exception:', err);
+        this._notifyWriteError(err, 'Simpan daftar momen');
         return false;
       }
     }
 
     // Push Sponsor Data (Utama / Normal)
     async syncSponsor(sponsor, tier = 'platinum') {
-      if (!this.client || !this.isConfigured) return false;
+      if (!(await this._requireAdminSession('Simpan sponsor'))) return false;
       try {
         const { error } = await this.client.from('sponsors').upsert({
           id: sponsor.id,
@@ -1175,26 +1246,36 @@
           sort_order: Date.now() % 1000000,
           created_at: new Date().toISOString()
         });
-        return !error;
+        if (error) {
+          this._notifyWriteError(error, 'Simpan sponsor');
+          return false;
+        }
+        return true;
       } catch (e) {
+        this._notifyWriteError(e, 'Simpan sponsor');
         return false;
       }
     }
 
     // Delete Sponsor from Supabase
     async deleteSponsor(sponsorId) {
-      if (!this.client || !this.isConfigured) return false;
+      if (!(await this._requireAdminSession('Hapus sponsor'))) return false;
       try {
         const { error } = await this.client.from('sponsors').delete().eq('id', sponsorId);
-        return !error;
+        if (error) {
+          this._notifyWriteError(error, 'Hapus sponsor');
+          return false;
+        }
+        return true;
       } catch (e) {
+        this._notifyWriteError(e, 'Hapus sponsor');
         return false;
       }
     }
 
     // Upload Image to Supabase Storage Bucket
     async uploadImage(file, prefix = "acc") {
-      if (!this.client || !this.isConfigured) return null;
+      if (!(await this._requireAdminSession('Upload gambar'))) return null;
       try {
         const ext = (file.name && file.name.split('.').pop()) || 'jpg';
         const cleanExt = ext.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -1209,7 +1290,7 @@
           });
 
         if (error) {
-          console.warn("Supabase Storage upload note:", error.message);
+          this._notifyWriteError(error, 'Upload gambar');
           return null;
         }
 
