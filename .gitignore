@@ -20,3 +20,9 @@ dist/
 server.ps1
 *.bak
 scratch/
+
+# Security review artifacts & reports (do not publish)
+*security-review*
+threat-model/
+*.skill
+INSTRUKSI-PERBAIKAN-KEAMANAN.md
