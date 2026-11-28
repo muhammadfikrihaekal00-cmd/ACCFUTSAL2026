@@ -2,8 +2,12 @@
 -- MIGRASI KEAMANAN RLS & AUTENTIKASI PANITIA (F-01, F-02)
 -- ACC Al-Fayyadh Champions Cup 2026
 -- Target: Jalankan MANUAL oleh Pemilik via Supabase Dashboard -> SQL Editor
--- Catatan: 100% Idempoten (aman dijalankan ulang). TIDAK dijalankan otomatis.
+-- Catatan: 100% Idempoten (aman dijalankan ulang berkali-kali). TIDAK dijalankan otomatis.
+-- Catatan penting: Tidak menyentuh fungsi `rls_auto_enable` maupun kolom `official_phone`.
+-- Verifikasi pasca-migrasi tersedia di file terpisah: `supabase/verify_rls.sql`
 -- =========================================================================
+
+BEGIN;
 
 -- 1. TABEL DAFTAR ADMIN RESMI (kosong by default - isi email admin via SQL Editor)
 CREATE TABLE IF NOT EXISTS public.admin_users (
@@ -29,7 +33,7 @@ AS $$
   );
 $$;
 
-REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
 
 -- 3. HAPUS KOLOM admin_pin_hash YANG SUDAH USANG (AUTENTIKASI KINI VIA SUPABASE AUTH)
@@ -224,51 +228,52 @@ CREATE POLICY "Admin Delete tournament-assets"
   TO authenticated
   USING (bucket_id = 'tournament-assets' AND public.is_admin());
 
--- 9. CABUT & HAPUS RPC LAMA BERBASIS PIN (SUDAH TIDAK DIPAKAI FRONTEND)
-REVOKE ALL ON FUNCTION public._verify_admin_pin(TEXT) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.secure_update_match(TEXT, INT, INT, INT, INT, INT, TEXT, JSONB, JSONB, INT, INT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.secure_upsert_match(JSONB, TEXT) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.secure_upsert_team(JSONB, TEXT) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.secure_update_config(JSONB, TEXT) FROM PUBLIC, anon, authenticated;
+-- 9. HAPUS RPC LAMA BERBASIS PIN BERDASARKAN NAMA LEWAT pg_proc (TANPA REVOKE)
+-- Aman bila hanya sebagian fungsi yang ada di database (mis. hanya secure_update_match),
+-- dan tidak menyentuh rls_auto_enable maupun fungsi lain di luar daftar.
+DO $$
+DECLARE
+  v_func RECORD;
+BEGIN
+  FOR v_func IN
+    SELECT p.oid::regprocedure AS func_signature
+    FROM pg_catalog.pg_proc p
+    JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'public'
+      AND p.proname IN (
+        'secure_update_match',
+        'secure_upsert_match',
+        'secure_upsert_team',
+        'secure_update_config',
+        '_verify_admin_pin'
+      )
+  LOOP
+    EXECUTE 'DROP FUNCTION IF EXISTS ' || v_func.func_signature;
+  END LOOP;
+END $$;
 
-DROP FUNCTION IF EXISTS public.secure_update_match(TEXT, INT, INT, INT, INT, INT, TEXT, JSONB, JSONB, INT, INT, TEXT, TEXT);
-DROP FUNCTION IF EXISTS public.secure_upsert_match(JSONB, TEXT);
-DROP FUNCTION IF EXISTS public.secure_upsert_team(JSONB, TEXT);
-DROP FUNCTION IF EXISTS public.secure_update_config(JSONB, TEXT);
-DROP FUNCTION IF EXISTS public._verify_admin_pin(TEXT);
-
--- =========================================================================
--- CONTOH PENGISIAN ADMIN (JALANKAN MANUAL DI SQL EDITOR, JANGAN COMMIT KE GIT):
---   INSERT INTO public.admin_users (email) VALUES ('email-panitia@domain.com')
---   ON CONFLICT (email) DO NOTHING;
--- =========================================================================
-
--- =========================================================================
--- 10. BAGIAN VERIFIKASI (JALANKAN SETELAH MIGRASI UNTUK MEMASTIKAN AKTIF)
--- =========================================================================
--- Cek apakah RLS aktif di semua tabel (relrowsecurity harus TRUE):
-SELECT n.nspname AS schema_name, c.relname AS table_name, c.relrowsecurity AS rls_enabled
-FROM pg_class c
-JOIN pg_namespace n ON n.oid = c.relnamespace
-WHERE n.nspname = 'public'
-  AND c.relkind = 'r'
-  AND c.relname IN ('admin_users', 'tournament_config', 'teams', 'matches', 'moments', 'sponsors')
-ORDER BY c.relname;
-
--- Cek daftar policy aktif (pastikan tidak ada lagi policy 'Admin All ...' dengan qual = 'true'):
-SELECT schemaname, tablename, policyname, cmd, roles, qual, with_check
-FROM pg_policies
-WHERE schemaname IN ('public', 'storage')
-  AND tablename IN ('admin_users', 'tournament_config', 'teams', 'matches', 'moments', 'sponsors', 'objects')
-ORDER BY schemaname, tablename, policyname;
+COMMIT;
 
 -- =========================================================================
--- 11. BAGIAN ROLLBACK (HANYA BILA TERJADI KENDALA DARURAT)
+-- LANGKAH MANUAL PASCA-MIGRASI (JALANKAN DI SQL EDITOR, JANGAN COMMIT EMAIL KE GIT):
+-- 1) Daftarkan akun email admin resmi:
+--    INSERT INTO public.admin_users (email) VALUES ('email-panitia@domain.com')
+--    ON CONFLICT (email) DO NOTHING;
+-- 2) Jalankan query pengecekan di file terpisah `supabase/verify_rls.sql`.
+-- =========================================================================
+
+-- =========================================================================
+-- CATATAN ROLLBACK (HANYA BILA TERJADI KENDALA DARURAT)
 -- =========================================================================
 -- Untuk menonaktifkan pengecekan daftar email admin sementara tanpa membuka anon:
+--   BEGIN;
 --   CREATE OR REPLACE FUNCTION public.is_admin() RETURNS boolean
 --   LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
 --     SELECT auth.role() = 'authenticated';
 --   $$;
+--   REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC, anon;
+--   GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
+--   COMMIT;
+--
 -- Untuk menambah kembali admin darurat:
 --   INSERT INTO public.admin_users (email) VALUES ('admin-pengganti@domain.com') ON CONFLICT DO NOTHING;

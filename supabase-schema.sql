@@ -29,7 +29,7 @@ AS $$
     WHERE lower(email) = lower(COALESCE(auth.jwt() ->> 'email', ''))
   );
 $$;
-REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
 
 -- 2. TOURNAMENT CONFIGURATION TABLE
