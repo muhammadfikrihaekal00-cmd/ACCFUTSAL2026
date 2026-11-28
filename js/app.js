@@ -1714,6 +1714,20 @@ var app = window.app = Object.assign(window.app || {}, {
       try { this.initHomeSlideNavigation(); } catch (e) { console.warn("SlideNav init:", e); }
       try { this.updateFloatingLiveNotice(); } catch (e) { console.warn("FloatingLive init:", e); }
 
+      // Lazy-load modul Panitia hanya jika URL menargetkan panitia/admin atau sudah ada sesi login aktif
+      try {
+        const search = (window.location.search || "").toLowerCase();
+        const hash = (window.location.hash || "").toLowerCase();
+        const wantsAdmin = search.includes("panitia") || search.includes("admin") || hash === "#panitia" || hash === "#admin";
+        if (wantsAdmin && typeof window.loadAdminModule === "function") {
+          window.loadAdminModule();
+        } else if (window.SupabaseService && typeof window.SupabaseService.getSession === "function" && typeof window.loadAdminModule === "function") {
+          window.SupabaseService.getSession().then(sess => {
+            if (sess && sess.user) window.loadAdminModule();
+          }).catch(() => { });
+        }
+      } catch (_) { }
+
       // Cek jika ada draft pengisian tim / folder yang sempat terhenti (non-blocking)
       try {
         if (window.admin && typeof window.admin.restorePendingDraftsOnBoot === 'function') {

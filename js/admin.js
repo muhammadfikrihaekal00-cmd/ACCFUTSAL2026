@@ -21,8 +21,8 @@ var admin = window.admin = Object.assign(window.admin || {}, {
   DRAFT_TEAM_KEY: "acc_draft_team_editor_v1",
   DRAFT_BATCH_KEY: "acc_draft_batch_teams_v1",
 
-  _logoTapCount: 0,
-  _logoTapTimer: null,
+  _logoTapCount: (window.admin && window.admin._logoTapCount) || 0,
+  _logoTapTimer: (window.admin && window.admin._logoTapTimer) || null,
 
   init() {
     this.checkSession();
@@ -3062,6 +3062,234 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     window.app.showToast(`⚠️ ${localFallbackLabel} tersimpan lokal, tapi BELUM masuk Cloud: ${detail}`);
   },
 
+  _dataUrlToBlob(dataUrl) {
+    if (typeof dataUrl !== "string") return null;
+    const match = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/i);
+    if (!match) return null;
+    const mime = match[1].toLowerCase() === "image/jpg" ? "image/jpeg" : match[1].toLowerCase();
+    const bin = atob(match[2].replace(/\s+/g, ""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return new Blob([bytes], { type: mime });
+  },
+
+  async _uploadImageToStorage(source, prefix = "acc", maxDim = 480, quality = 0.78) {
+    if (!source || !window.SupabaseService || !window.SupabaseService.isConfigured || typeof window.SupabaseService.uploadImage !== "function") {
+      return null;
+    }
+    try {
+      let uploadBlob = null;
+      if (typeof File !== "undefined" && source instanceof File) {
+        if (/^image\/(png|webp)$/i.test(source.type) && source.size <= 400 * 1024) {
+          uploadBlob = source;
+        } else {
+          const dataUrl = await this.compressImageToDataUrl(source, maxDim, quality);
+          uploadBlob = this._dataUrlToBlob(dataUrl);
+        }
+      } else if (typeof source === "string" && source.startsWith("data:image/")) {
+        let dataUrl = source;
+        if (dataUrl.length > 350000) {
+          dataUrl = await this.compressImageToDataUrl(dataUrl, maxDim, quality);
+        }
+        uploadBlob = this._dataUrlToBlob(dataUrl);
+      } else if (typeof Blob !== "undefined" && source instanceof Blob) {
+        const dataUrl = await this.compressImageToDataUrl(source, maxDim, quality);
+        uploadBlob = this._dataUrlToBlob(dataUrl);
+      }
+      if (!uploadBlob) return null;
+      return await window.SupabaseService.uploadImage(uploadBlob, prefix);
+    } catch (err) {
+      console.warn("[Storage Upload] notice:", err);
+      return null;
+    }
+  },
+
+  async _migrateTeamBase64Assets(teamObj) {
+    let found = 0;
+    let migrated = 0;
+    let logoMigrated = false;
+    if (!teamObj || typeof teamObj !== "object") return { found, migrated, logoMigrated };
+
+    if (typeof teamObj.logo === "string" && teamObj.logo.startsWith("data:image/")) {
+      found++;
+      const url = await this._uploadImageToStorage(teamObj.logo, "team_logo", 320, 0.78);
+      if (url) {
+        teamObj.logo = url;
+        migrated++;
+        logoMigrated = true;
+      }
+    }
+    if (teamObj.official && typeof teamObj.official.coachPhoto === "string" && teamObj.official.coachPhoto.startsWith("data:image/")) {
+      found++;
+      const url = await this._uploadImageToStorage(teamObj.official.coachPhoto, "coach_photo", 320, 0.75);
+      if (url) {
+        teamObj.official.coachPhoto = url;
+        migrated++;
+      }
+    }
+    if (teamObj.official && typeof teamObj.official.managerPhoto === "string" && teamObj.official.managerPhoto.startsWith("data:image/")) {
+      found++;
+      const url = await this._uploadImageToStorage(teamObj.official.managerPhoto, "manager_photo", 320, 0.75);
+      if (url) {
+        teamObj.official.managerPhoto = url;
+        migrated++;
+      }
+    }
+    if (Array.isArray(teamObj.players)) {
+      for (const p of teamObj.players) {
+        if (p && typeof p.photo === "string" && p.photo.startsWith("data:image/")) {
+          found++;
+          const url = await this._uploadImageToStorage(p.photo, "player_photo", 220, 0.72);
+          if (url) {
+            p.photo = url;
+            migrated++;
+          }
+        }
+      }
+    }
+    return { found, migrated, logoMigrated };
+  },
+
+  async migrateBase64ImagesToStorage() {
+    if (!this.isAuthenticated) {
+      this.openLoginModal();
+      return;
+    }
+    if (!window.SupabaseService || !window.SupabaseService.isConfigured) {
+      window.app?.showToast("⚠️ Supabase belum terhubung.");
+      return;
+    }
+
+    const btn = document.getElementById("btnMigrateBase64Storage");
+    const origText = btn ? btn.textContent : "";
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "⏳ Memigrasikan foto ke Storage...";
+    }
+
+    let found = 0;
+    let migrated = 0;
+    const data = app.store.data || {};
+
+    try {
+      // 1. Hero banner
+      if (data.config && typeof data.config.heroBannerImage === "string" && data.config.heroBannerImage.startsWith("data:image/")) {
+        found++;
+        const url = await this._uploadImageToStorage(data.config.heroBannerImage, "hero_banner", 1280, 0.82);
+        if (url) {
+          data.config.heroBannerImage = url;
+          migrated++;
+          await window.SupabaseService.syncConfig(data.config);
+        }
+      }
+
+      // 2. Teams (logo, coach, manager, players)
+      if (Array.isArray(data.teams)) {
+        for (const team of data.teams) {
+          const res = await this._migrateTeamBase64Assets(team);
+          found += res.found;
+          migrated += res.migrated;
+          if (res.migrated > 0) {
+            await window.SupabaseService.syncTeam(team);
+            if (res.logoMigrated && typeof window.SupabaseService.syncTeamLogo === "function") {
+              await window.SupabaseService.syncTeamLogo(team.id, team.logo);
+            }
+          }
+        }
+      }
+
+      // 3. Moments
+      if (Array.isArray(data.moments)) {
+        let momentsChanged = false;
+        for (const m of data.moments) {
+          const raw = m && (m.image || m.mediaUrl || m.media_url || "");
+          if (typeof raw === "string" && raw.startsWith("data:image/")) {
+            found++;
+            const url = await this._uploadImageToStorage(raw, "moment", 800, 0.82);
+            if (url) {
+              m.image = url;
+              m.mediaUrl = url;
+              m.media_url = url;
+              migrated++;
+              momentsChanged = true;
+              await window.SupabaseService.syncMoment(m);
+            }
+          }
+        }
+        if (momentsChanged && typeof window.SupabaseService.syncMomentsList === "function") {
+          await window.SupabaseService.syncMomentsList(data.moments);
+        }
+      }
+
+      // 4. Sponsors
+      if (data.sponsors && typeof data.sponsors === "object") {
+        for (const tier of ["platinum", "gold", "media"]) {
+          const list = Array.isArray(data.sponsors[tier]) ? data.sponsors[tier] : [];
+          for (const sp of list) {
+            if (sp && typeof sp.image === "string" && sp.image.startsWith("data:image/")) {
+              found++;
+              const url = await this._uploadImageToStorage(sp.image, "sponsor_logo", 320, 0.78);
+              if (url) {
+                sp.image = url;
+                migrated++;
+                await window.SupabaseService.syncSponsor(sp, tier);
+              }
+            }
+          }
+        }
+      }
+
+      // 5. MVPs
+      if (data.homeData && Array.isArray(data.homeData.mvps)) {
+        let mvpsChanged = false;
+        for (const mvp of data.homeData.mvps) {
+          if (mvp && typeof mvp.photo === "string" && mvp.photo.startsWith("data:image/")) {
+            found++;
+            const url = await this._uploadImageToStorage(mvp.photo, "mvp_photo", 540, 0.82);
+            if (url) {
+              mvp.photo = url;
+              migrated++;
+              mvpsChanged = true;
+            }
+          }
+        }
+        if (mvpsChanged) {
+          data.homeData.mvp = data.homeData.mvps[0] || data.homeData.mvp;
+          if (typeof window.SupabaseService.syncMvpList === "function") {
+            await window.SupabaseService.syncMvpList(data.homeData.mvps);
+          }
+        }
+      }
+
+      if (migrated > 0) {
+        app.store.saveData();
+        app.renderCurrentView();
+        app.renderHeroBanner();
+        app.renderSponsors();
+        app.renderMoments();
+        app.renderMvpSection();
+      }
+
+      if (found === 0) {
+        window.app?.showToast("✅ Seluruh gambar sudah tersimpan di Supabase Storage (0 base64 tersisa).");
+      } else if (migrated === found) {
+        window.app?.showToast(`☁️✅ ${migrated} foto base64 berhasil dimigrasikan ke Supabase Storage!`);
+      } else {
+        window.app?.showToast(`⚠️ ${migrated}/${found} foto berhasil dimigrasikan. Cek koneksi/izin Storage untuk sisanya.`);
+      }
+    } catch (err) {
+      console.error("Migrate base64 error:", err);
+      window.app?.showToast("⚠️ Gagal migrasi foto ke Storage: " + (err && err.message ? err.message : "error"));
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = origText || "☁️ Migrasi Foto Base64 ke Storage";
+      }
+    }
+  },
+
   async saveSettings() {
     if (!this.isAuthenticated) {
       app.showToast("🔒 Akses ditolak. Anda belum login sebagai panitia!");
@@ -3524,7 +3752,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     document.getElementById("heroBannerModal").classList.add("active");
   },
 
-  handleBannerFileUpload(event) {
+  async handleBannerFileUpload(event) {
     const file = event.target.files[0];
     if (!file) return;
 
@@ -3533,33 +3761,22 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        const maxWidth = 1280;
-        let w = img.width;
-        let h = img.height;
-        if (w > maxWidth) {
-          h = Math.round((h * maxWidth) / w);
-          w = maxWidth;
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, w, h);
-        const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.82);
+    try {
+      const compressedDataUrl = await this.compressImageToDataUrl(file, 1280, 0.82);
+      const urlInput = document.getElementById("heroBannerUrlInput");
+      const preview = document.getElementById("bannerPreviewBox");
+      if (urlInput) urlInput.value = compressedDataUrl;
+      if (preview) preview.style.backgroundImage = `url('${compressedDataUrl}')`;
 
-        const urlInput = document.getElementById("heroBannerUrlInput");
-        if (urlInput) urlInput.value = compressedDataUrl;
-
-        const preview = document.getElementById("bannerPreviewBox");
-        if (preview) preview.style.backgroundImage = `url('${compressedDataUrl}')`;
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
+      const cloudUrl = await this._uploadImageToStorage(file, "hero_banner", 1280, 0.82);
+      if (cloudUrl) {
+        if (urlInput) urlInput.value = cloudUrl;
+        if (preview) preview.style.backgroundImage = `url('${cloudUrl.replace(/'/g, "\\'")}')`;
+        app.showToast("☁️ Gambar banner terupload ke Storage! Klik Terapkan Banner untuk menyimpan.");
+      }
+    } catch (err) {
+      console.warn("Banner upload error:", err);
+    }
   },
 
   handleBannerUrlInput(val) {
@@ -3933,9 +4150,11 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     try {
       const dataUrl = await this.compressImageToDataUrl(file, 200, 0.65);
       const targetLabel = inputEl ? inputEl.closest("label") : (event.target ? event.target.closest("label") : null);
+      let hidden = null;
+      let preview = null;
       if (targetLabel) {
-        const preview = targetLabel.querySelector(".player-row-photo-preview");
-        const hidden = targetLabel.querySelector(".player-photo-input");
+        preview = targetLabel.querySelector(".player-row-photo-preview");
+        hidden = targetLabel.querySelector(".player-photo-input");
         if (preview) {
           preview.src = dataUrl;
           preview.style.display = "block";
@@ -3944,6 +4163,15 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       }
       this.teamEditorDirty = true;
       this.scheduleTeamEditorDraftSave();
+
+      this._uploadImageToStorage(file, "player_photo", 220, 0.72).then(cloudUrl => {
+        if (cloudUrl && hidden) {
+          hidden.value = cloudUrl;
+          if (preview) preview.src = cloudUrl;
+          this.scheduleTeamEditorDraftSave();
+        }
+      }).catch(() => { });
+
       if (window.app && typeof app.showToast === 'function') {
         app.showToast("✅ Foto pemain siap disimpan!");
       }
@@ -4080,7 +4308,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       this.pendingTeamEditorId = id || "";
       this.openLoginModal();
       if (window.app && typeof app.showToast === 'function') {
-        app.showToast("🔒 Silakan masukkan PIN Panitia untuk menyimpan data tim!");
+        app.showToast("🔒 Silakan login akun Panitia terlebih dahulu untuk menyimpan data tim!");
       }
       return;
     }
@@ -4242,12 +4470,14 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       let cloudSynced = false;
       let cloudErrMsg = "";
       if (window.SupabaseService && typeof window.SupabaseService.syncTeam === "function") {
-        if (btnSubmit) btnSubmit.innerHTML = "<span>☁️</span> Menyimpan ke Database Online...";
+        if (btnSubmit) btnSubmit.innerHTML = "<span>☁️</span> Mengunggah foto &amp; menyimpan ke Database...";
         const savedTeam = (app.store && typeof app.store.getTeam === 'function') ? app.store.getTeam(targetTeamId) : teamPayload;
         try {
           if (!window.SupabaseService.isConfigured && window.supabase && typeof window.SupabaseService.init === "function") {
             window.SupabaseService.init();
           }
+          await this._migrateTeamBase64Assets(savedTeam);
+          if (typeof app.store.saveData === "function") app.store.saveData();
           cloudSynced = await window.SupabaseService.syncTeam(savedTeam);
           if (!cloudSynced) {
             // Retry 1x jika koneksi sempat lambat
@@ -4697,8 +4927,9 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     if (!file) return;
 
     try {
-      const dataUrl = await this.compressImageToDataUrl(file, 280, 0.75);
-      document.getElementById("editSponsorImage").value = dataUrl;
+      const dataUrl = await this.compressImageToDataUrl(file, 280, 0.78);
+      const hiddenEl = document.getElementById("editSponsorImage");
+      if (hiddenEl) hiddenEl.value = dataUrl;
 
       const previewRow = document.getElementById("sponsorLogoPreviewRow");
       const previewImg = document.getElementById("sponsorLogoPreviewImg");
@@ -4706,20 +4937,15 @@ var admin = window.admin = Object.assign(window.admin || {}, {
         previewImg.src = dataUrl;
         previewRow.style.display = "flex";
       }
-    } catch (e) {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const dUrl = ev.target.result;
-        document.getElementById("editSponsorImage").value = dUrl;
 
-        const previewRow = document.getElementById("sponsorLogoPreviewRow");
-        const previewImg = document.getElementById("sponsorLogoPreviewImg");
-        if (previewRow && previewImg) {
-          previewImg.src = dUrl;
-          previewRow.style.display = "flex";
-        }
-      };
-      reader.readAsDataURL(file);
+      const cloudUrl = await this._uploadImageToStorage(file, "sponsor_logo", 320, 0.78);
+      if (cloudUrl) {
+        if (hiddenEl) hiddenEl.value = cloudUrl;
+        if (previewImg) previewImg.src = cloudUrl;
+        app.showToast("☁️ Logo sponsor terupload ke Storage!");
+      }
+    } catch (e) {
+      console.warn("Sponsor logo upload error:", e);
     }
   },
 
@@ -5003,7 +5229,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     if (modal) modal.classList.remove("active");
   },
 
-  handleMomentImageUpload(event) {
+  async handleMomentImageUpload(event) {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
 
@@ -5012,36 +5238,27 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const maxW = 800;
-        let w = img.width;
-        let h = img.height;
-        if (w > maxW) {
-          h = Math.round((h * maxW) / w);
-          w = maxW;
-        }
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, w, h);
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+    try {
+      const dataUrl = await this.compressImageToDataUrl(file, 800, 0.85);
+      const hiddenEl = document.getElementById("editMomentImage");
+      if (hiddenEl) hiddenEl.value = dataUrl;
+      const previewImg = document.getElementById("momentPhotoPreviewImg");
+      const previewRow = document.getElementById("momentPhotoPreviewRow");
+      if (previewImg && previewRow) {
+        previewImg.src = dataUrl;
+        previewRow.style.display = "flex";
+      }
+      app.showToast("Foto momen siap disimpan!");
 
-        document.getElementById("editMomentImage").value = dataUrl;
-        const previewImg = document.getElementById("momentPhotoPreviewImg");
-        const previewRow = document.getElementById("momentPhotoPreviewRow");
-        if (previewImg && previewRow) {
-          previewImg.src = dataUrl;
-          previewRow.style.display = "flex";
-        }
-        app.showToast("Foto momen siap disimpan!");
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
+      const cloudUrl = await this._uploadImageToStorage(file, "moment", 800, 0.82);
+      if (cloudUrl) {
+        if (hiddenEl) hiddenEl.value = cloudUrl;
+        if (previewImg) previewImg.src = cloudUrl;
+        app.showToast("☁️ Foto momen terupload ke Storage!");
+      }
+    } catch (err) {
+      console.warn("Moment upload error:", err);
+    }
   },
 
   removeMomentPhoto() {
@@ -5471,37 +5688,27 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     }
   },
 
-  handleMvpPhotoUpload(fileInput) {
+  async handleMvpPhotoUpload(fileInput) {
     const file = fileInput.files && fileInput.files[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const maxW = 540;
-        let w = img.width;
-        let h = img.height;
-        if (w > maxW) {
-          h = Math.round((h * maxW) / w);
-          w = maxW;
-        }
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, w, h);
-        const compressedBase64 = canvas.toDataURL("image/jpeg", 0.82);
+    try {
+      const compressedBase64 = await this.compressImageToDataUrl(file, 540, 0.82);
+      const urlInput = document.getElementById("mvpItemPhotoUrl");
+      const preview = document.getElementById("mvpItemPhotoPreview");
+      if (urlInput) urlInput.value = compressedBase64;
+      if (preview) preview.src = compressedBase64;
+      app.showToast("📷 Foto pemain berhasil dimuat!");
 
-        const urlInput = document.getElementById("mvpItemPhotoUrl");
-        const preview = document.getElementById("mvpItemPhotoPreview");
-        if (urlInput) urlInput.value = compressedBase64;
-        if (preview) preview.src = compressedBase64;
-        app.showToast("📷 Foto pemain berhasil dimuat!");
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
+      const cloudUrl = await this._uploadImageToStorage(file, "mvp_photo", 540, 0.82);
+      if (cloudUrl) {
+        if (urlInput) urlInput.value = cloudUrl;
+        if (preview) preview.src = cloudUrl;
+        app.showToast("☁️ Foto MVP terupload ke Storage!");
+      }
+    } catch (err) {
+      console.warn("MVP photo upload error:", err);
+    }
   },
 
   async saveMvpItem(e) {
@@ -7019,7 +7226,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       this.pendingBatchSave = true;
       this.openLoginModal();
       if (window.app && typeof app.showToast === "function") {
-        app.showToast("🔒 Silakan verifikasi PIN Mode Panitia untuk menyimpan berkas tim!");
+        app.showToast("🔒 Silakan login akun Panitia untuk menyimpan berkas tim!");
       }
       return;
     }
@@ -7105,6 +7312,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
           const targetId = bTeam.matchedTeamId || bTeam.id;
           const teamObj = targetId ? app.store.getTeam(targetId) : null;
           if (teamObj) {
+            await this._migrateTeamBase64Assets(teamObj);
             if (window.SupabaseService.syncTeam) {
               const okT = await window.SupabaseService.syncTeam(teamObj);
               if (!okT) cloudSynced = false;
@@ -7115,6 +7323,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
             }
           }
         }
+        if (typeof app.store.saveData === "function") app.store.saveData();
         if (cloudSynced) {
           console.log(`☁️ Supabase Cloud: ${this.batchParsedTeams.length} tim batch berhasil tersinkron!`);
         }

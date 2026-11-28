@@ -238,23 +238,57 @@
         if (window.app && window.app._realShareWa) window.app._realShareWa();
       }
     };
+    window._adminModuleLoaded = false;
+    window._adminModulePromise = null;
+    window.loadAdminModule = function () {
+      if (window._adminModuleLoaded) return Promise.resolve(window.admin);
+      if (window._adminModulePromise) return window._adminModulePromise;
+      window._adminModulePromise = new Promise(function (resolve, reject) {
+        var s = document.createElement("script");
+        s.src = "/js/admin.js?v=20261129_v96";
+        s.async = false;
+        s.onload = function () {
+          window._adminModuleLoaded = true;
+          resolve(window.admin);
+        };
+        s.onerror = function (err) {
+          window._adminModulePromise = null;
+          if (window.app && typeof window.app.showToast === "function") {
+            window.app.showToast("⚠️ Gagal memuat modul Panitia. Coba refresh halaman.");
+          }
+          reject(err || new Error("Gagal memuat admin.js"));
+        };
+        (document.head || document.body).appendChild(s);
+      });
+      return window._adminModulePromise;
+    };
+
+    var _callRealAdmin = function (method, args) {
+      return window.loadAdminModule().then(function (realAdmin) {
+        if (realAdmin && typeof realAdmin[method] === "function") {
+          return realAdmin[method].apply(realAdmin, args || []);
+        }
+      }).catch(function () { });
+    };
+
     window.admin = window.admin || {
       isAuthenticated: false,
       handleLogoSecretTap: function () {
-        if (window.loadAdminModule) window.loadAdminModule();
         this._logoTapCount = (this._logoTapCount || 0) + 1;
         if (this._logoTapTimer) clearTimeout(this._logoTapTimer);
         this._logoTapTimer = setTimeout(function () {
           if (window.admin) window.admin._logoTapCount = 0;
         }, 3500);
+        // Preload admin module silently from first secret tap
+        var loader = window.loadAdminModule();
         if (this._logoTapCount >= 3) {
           this._logoTapCount = 0;
           if (this._logoTapTimer) clearTimeout(this._logoTapTimer);
-          if (this.isAuthenticated) {
-            this.openAdminDashboard();
-          } else {
-            this.openLoginModal();
-          }
+          loader.then(function (realAdmin) {
+            if (!realAdmin) return;
+            if (realAdmin.isAuthenticated) realAdmin.openAdminDashboard();
+            else realAdmin.openLoginModal();
+          }).catch(function () { });
         } else if (this._logoTapCount === 2) {
           if (window.app && typeof window.app.showToast === 'function') {
             window.app.showToast("🔒 Ketuk 1x lagi untuk masuk Mode Panitia");
@@ -262,84 +296,31 @@
         }
       },
       openLoginModal: function () {
-        if (window.loadAdminModule) window.loadAdminModule();
         var m = document.getElementById("adminLoginModal");
         if (m) m.classList.add("active");
         var inp = document.getElementById("adminEmailInput");
         if (inp) {
           setTimeout(function () { inp.focus(); }, 100);
         }
+        return window.loadAdminModule().catch(function () { });
       },
-      openAdminDashboard: function () {
-        if (window.loadAdminModule) window.loadAdminModule();
-        var m = document.getElementById("adminDashboardModal");
-        if (m) m.classList.add("active");
-      },
-      openBatchUploadModal: function () {
-        if (window.loadAdminModule) window.loadAdminModule();
-        var m = document.getElementById("modalBatchUploadTeams");
-        if (m) m.classList.add("active");
-        if (window.admin && typeof window.admin.resetBatchUploadUI === 'function') {
-          try { window.admin.resetBatchUploadUI(); } catch (e) { }
-        }
-      },
+      openAdminDashboard: function () { return _callRealAdmin("openAdminDashboard", arguments); },
+      openBatchUploadModal: function () { return _callRealAdmin("openBatchUploadModal", arguments); },
       closeBatchUploadModal: function () {
         var m = document.getElementById("modalBatchUploadTeams");
         if (m) m.classList.remove("active");
       },
-      openTeamEditorModal: function (teamId) {
-        if (window.loadAdminModule) window.loadAdminModule();
-        if (window.admin && typeof window.admin.openTeamEditorModal === 'function' && window.admin.openTeamEditorModal !== this.openTeamEditorModal) {
-          window.admin.openTeamEditorModal(teamId);
-        } else {
-          setTimeout(function () {
-            if (window.admin && typeof window.admin.openTeamEditorModal === 'function') {
-              window.admin.openTeamEditorModal(teamId);
-            }
-          }, 300);
-        }
-      },
-      saveTeamData: function () {
-        if (window.admin && typeof window.admin.saveTeamData === 'function' && window.admin.saveTeamData !== this.saveTeamData) {
-          window.admin.saveTeamData();
-        }
-      },
-      openMatchEditor: function (matchId) {
-        if (window.admin && typeof window.admin.openMatchEditor === 'function' && window.admin.openMatchEditor !== this.openMatchEditor) {
-          window.admin.openMatchEditor(matchId);
-        } else {
-          var m = document.getElementById("matchEditorModal");
-          if (m) m.classList.add("active");
-          setTimeout(function () {
-            if (window.admin && typeof window.admin.openMatchEditor === 'function') {
-              window.admin.openMatchEditor(matchId);
-            }
-          }, 200);
-        }
-      },
-      openQuickScore: function (matchId) {
-        if (window.admin && typeof window.admin.openQuickScore === 'function' && window.admin.openQuickScore !== this.openQuickScore) {
-          window.admin.openQuickScore(matchId);
-        } else {
-          var m = document.getElementById("quickScoreModal");
-          if (m) m.classList.add("active");
-          setTimeout(function () {
-            if (window.admin && typeof window.admin.openQuickScore === 'function') {
-              window.admin.openQuickScore(matchId);
-            }
-          }, 200);
-        }
-      },
-      loginWithSupabase: function () {
-        if (window.admin && typeof window.admin.loginWithSupabase === 'function' && window.admin.loginWithSupabase !== this.loginWithSupabase) {
-          return window.admin.loginWithSupabase();
-        }
-        setTimeout(function () {
-          if (window.admin && typeof window.admin.loginWithSupabase === 'function') {
-            window.admin.loginWithSupabase();
-          }
-        }, 200);
-      }
+      openTeamEditorModal: function () { return _callRealAdmin("openTeamEditorModal", arguments); },
+      saveTeamData: function () { return _callRealAdmin("saveTeamData", arguments); },
+      openMatchEditor: function () { return _callRealAdmin("openMatchEditor", arguments); },
+      openQuickScore: function () { return _callRealAdmin("openQuickScore", arguments); },
+      openMediaHubModal: function () { return _callRealAdmin("openMediaHubModal", arguments); },
+      openHeroBannerModal: function () { return _callRealAdmin("openHeroBannerModal", arguments); },
+      openMomentEditorModal: function () { return _callRealAdmin("openMomentEditorModal", arguments); },
+      openSponsorEditorModal: function () { return _callRealAdmin("openSponsorEditorModal", arguments); },
+      openManageMvpModal: function () { return _callRealAdmin("openManageMvpModal", arguments); },
+      openAddNewMatchModal: function () { return _callRealAdmin("openAddNewMatchModal", arguments); },
+      loginWithSupabase: function () { return _callRealAdmin("loginWithSupabase", arguments); }
     };
   </script>
 
@@ -2173,6 +2154,11 @@
             <button type="button" class="btn btn-outline btn-sm" onclick="admin.openSponsorEditorModal()">
               🤝 Kelola Sponsor
             </button>
+            <button type="button" id="btnMigrateBase64Storage" class="btn btn-outline btn-sm"
+              onclick="admin.migrateBase64ImagesToStorage()"
+              style="border-color: #0ea5e9; color: #0ea5e9; font-weight: 700;">
+              ☁️ Migrasi Foto Base64 ke Storage
+            </button>
           </div>
         </div>
 
@@ -3426,11 +3412,10 @@
   <script defer src="/vendor/supabase-js-2.119.2.min.js"
     integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u"
     crossorigin="anonymous"></script>
-  <script defer src="/js/security.js?v=20261129_v95"></script>
-  <script defer src="/js/supabase-client.js?v=20261129_v95"></script>
-  <script defer src="/js/data.js?v=20261129_v95"></script>
-  <script defer src="/js/admin.js?v=20261129_v95"></script>
-  <script defer src="/js/app.js?v=20261129_v95"></script>
+  <script defer src="/js/security.js?v=20261129_v96"></script>
+  <script defer src="/js/supabase-client.js?v=20261129_v96"></script>
+  <script defer src="/js/data.js?v=20261129_v96"></script>
+  <script defer src="/js/app.js?v=20261129_v96"></script>
 
   <!-- Auto-Cleaner for PWA Caches & Stale Registrations -->
   <script>

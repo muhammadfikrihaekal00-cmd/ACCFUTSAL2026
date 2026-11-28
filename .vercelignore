@@ -1,4 +1,6 @@
-# Non-application & sensitive config/schema files excluded from Vercel deployment
+# Non-application & build/dev files excluded from Vercel upload (Vercel runs `npm run build` -> `dist/`)
+node_modules/
+dist/
 supabase-schema.sql
 supabase/
 env.example
