@@ -4841,16 +4841,68 @@ var app = window.app = Object.assign(window.app || {}, {
     const cfg = (this.store && this.store.data && this.store.data.config) || {};
     return {
       brandTitle: cfg.tournamentName || "Al-Fayyadh Champions Cup 2026",
-      tagline: cfg.subTitle || "Turnamen Futsal Antar-Sekolah & Pesantren se-Sulawesi Selatan • Maksimal dalam Perjuangan, Mulia dalam Persaudaraan.",
+      tagline: cfg.subTitle || "Turnamen futsal antar-sekolah dan pesantren se-Sulawesi Selatan.",
       organizer: "Ma'had Tahfizhul Qur'an Al Fayyadh",
       venueText: cfg.venue || "GOR Futsal Ma'had Al-Fayyadh, Maros",
+      venueMapUrl: "",
       scheduleText: cfg.dates || "22 – 29 November 2026",
-      contactLabel: "Sekretariat / Panitia ACC 2026",
+      contactLabel: "Sekretariat Panitia ACC 2026",
       contactInfo: cfg.contactCommittee || "0859-3322-8817 (Ust. Ahmadi)",
       socialInstagram: "@accfutsal.official",
-      extraNote: "Portal Resmi Live Score, Klasemen Grup, Bagan & Regulasi.",
-      copyrightText: "© 2026 ACC Al-Fayyadh Champions Cup • Ma'had Tahfizhul Qur'an Al Fayyadh"
+      extraNote: "Portal resmi jadwal pertandingan, klasemen grup, bagan gugur, dan peraturan.",
+      copyrightText: "© 2026 Ma'had Tahfizhul Qur'an Al Fayyadh"
     };
+  },
+
+  _safeFooterHttpsUrl(rawUrl) {
+    const val = String(rawUrl || "").trim();
+    if (!val) return "";
+    return /^https:\/\//i.test(val) ? val : "";
+  },
+
+  _buildFooterInstagramUrl(rawIg) {
+    const val = String(rawIg || "").trim();
+    if (!val) return "";
+    if (/^https:\/\//i.test(val)) return val;
+    const handle = val.replace(/^@+/, "").replace(/[^a-zA-Z0-9._]/g, "");
+    return handle ? `https://instagram.com/${handle}` : "";
+  },
+
+  _buildFooterTelHref(rawContact) {
+    const str = String(rawContact || "");
+    const match = str.match(/(\+?\d[\d\s\-().]{6,}\d)/);
+    if (!match) return "";
+    let digits = match[1].replace(/[^\d+]/g, "");
+    if (!digits) return "";
+    if (digits.startsWith("08")) {
+      digits = "+62" + digits.slice(1);
+    }
+    return `tel:${digits}`;
+  },
+
+  _bindHomeFooterEvents(container) {
+    if (!container || container.dataset.footerBound === "1") return;
+    container.dataset.footerBound = "1";
+    container.addEventListener("click", (e) => {
+      const target = e.target && e.target.closest
+        ? e.target.closest("[data-footer-tab], [data-footer-scroll-top], #btnEditHomeFooter")
+        : null;
+      if (!target) return;
+      if (target.id === "btnEditHomeFooter") {
+        if (window.admin && typeof window.admin.openFooterEditorModal === "function") {
+          window.admin.openFooterEditorModal();
+        }
+        return;
+      }
+      if (target.dataset && target.dataset.footerScrollTop) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      const tab = target.dataset && target.dataset.footerTab;
+      if (tab && typeof this.switchTab === "function") {
+        this.switchTab(tab);
+      }
+    });
   },
 
   renderHomeFooter() {
@@ -4862,65 +4914,104 @@ var app = window.app = Object.assign(window.app || {}, {
     const f = { ...defaults, ...saved };
     const isPanitia = this.isAdmin();
 
-    const contactRow = f.contactInfo
-      ? `<div class="home-footer-meta-item"><span>📞</span><span>${f.contactLabel ? `<strong>${_esc(f.contactLabel)}:</strong> ` : ""}${_esc(f.contactInfo)}</span></div>`
+    const mapUrl = this._safeFooterHttpsUrl(f.venueMapUrl);
+    const venueLine = f.venueText
+      ? (mapUrl
+        ? `<a href="${_esc(mapUrl)}" target="_blank" rel="noopener noreferrer" class="home-footer-inline-link">${_esc(f.venueText)}<span class="visually-hidden"> (buka peta lokasi di tab baru)</span></a>`
+        : `<span>${_esc(f.venueText)}</span>`)
       : "";
+
+    const telHref = this._buildFooterTelHref(f.contactInfo);
+    const contactValueHtml = f.contactInfo
+      ? (telHref
+        ? `<a href="${_esc(telHref)}" class="home-footer-inline-link home-footer-tel">${_esc(f.contactInfo)}</a>`
+        : `<span>${_esc(f.contactInfo)}</span>`)
+      : "";
+
+    const contactBlock = f.contactInfo
+      ? `<div class="home-footer-contact-line">${f.contactLabel ? `<span class="home-footer-contact-label">${_esc(f.contactLabel)}</span>` : ""}${contactValueHtml}</div>`
+      : "";
+
+    const igUrl = this._buildFooterInstagramUrl(f.socialInstagram);
     const igRow = f.socialInstagram
-      ? `<div class="home-footer-meta-item"><span>📸</span><span>Instagram: <strong>${_esc(f.socialInstagram)}</strong></span></div>`
+      ? (igUrl
+        ? `<a href="${_esc(igUrl)}" target="_blank" rel="noopener noreferrer" class="home-footer-social-link">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
+            <span>${_esc(f.socialInstagram)}</span>
+            <span class="visually-hidden"> (buka Instagram di tab baru)</span>
+          </a>`
+        : `<div class="home-footer-contact-line"><span>${_esc(f.socialInstagram)}</span></div>`)
       : "";
+
     const noteRow = f.extraNote
       ? `<p class="home-footer-extra-note">${_esc(f.extraNote)}</p>`
       : "";
 
     container.innerHTML = `
-      <div class="home-footer-top-bar">
-        <div class="home-footer-brand-badge">
-          <img src="/assets/acc_logo.webp" alt="Logo ACC 2026" width="38" height="38" loading="lazy" decoding="async" class="home-footer-logo">
-          <div>
-            <div class="home-footer-kicker">OFFICIAL TOURNAMENT PORTAL</div>
-            <h3 class="home-footer-title">${_esc(f.brandTitle || defaults.brandTitle)}</h3>
+      <div class="home-footer-main">
+        <div class="home-footer-brand">
+          <div class="home-footer-brand-head">
+            <img src="/assets/acc_logo.webp" alt="Logo resmi Al-Fayyadh Champions Cup 2026" width="40" height="40" loading="lazy" decoding="async" class="home-footer-logo">
+            <h2 class="home-footer-title">${_esc(f.brandTitle || defaults.brandTitle)}</h2>
           </div>
-        </div>
-        <button type="button" id="btnEditHomeFooter" class="btn-edit-footer-admin"
-          onclick="admin.openFooterEditorModal()" style="display: ${isPanitia ? "inline-flex" : "none"};"
-          title="Edit isi footer beranda">
-          ✏️ Edit Footer
-        </button>
-      </div>
-
-      <div class="home-footer-grid">
-        <div class="home-footer-col">
           <p class="home-footer-tagline">${_esc(f.tagline || defaults.tagline)}</p>
           ${noteRow}
-          ${f.organizer ? `<div class="home-footer-meta-item"><span>🏛️</span><span>Penyelenggara: <strong>${_esc(f.organizer)}</strong></span></div>` : ""}
+          ${f.organizer ? `<p class="home-footer-organizer">Diselenggarakan oleh <strong>${_esc(f.organizer)}</strong></p>` : ""}
         </div>
 
-        <div class="home-footer-col">
-          <div class="home-footer-col-title">Navigasi Cepat</div>
-          <div class="home-footer-links">
-            <button type="button" class="home-footer-link-btn" onclick="app.switchTab('matches')">📅 Jadwal &amp; Skor</button>
-            <button type="button" class="home-footer-link-btn" onclick="app.switchTab('standings')">📊 Klasemen</button>
-            <button type="button" class="home-footer-link-btn" onclick="app.switchTab('draw')">🎲 Draw Grup</button>
-            <button type="button" class="home-footer-link-btn" onclick="app.switchTab('bracket')">🏆 Bagan Gugur</button>
-            <button type="button" class="home-footer-link-btn" onclick="app.switchTab('teams')">🛡️ Daftar Tim</button>
-            <button type="button" class="home-footer-link-btn" onclick="app.switchTab('stats')">🥇 Top Skor</button>
-            <button type="button" class="home-footer-link-btn" onclick="app.switchTab('juknis')">📜 Regulasi</button>
-          </div>
-        </div>
+        <nav class="home-footer-group" aria-label="Pertandingan">
+          <h3 class="home-footer-group-title">Pertandingan</h3>
+          <ul class="home-footer-nav-list">
+            <li><button type="button" class="home-footer-nav-link" data-footer-tab="matches">Jadwal pertandingan</button></li>
+            <li><button type="button" class="home-footer-nav-link" data-footer-tab="standings">Klasemen grup</button></li>
+            <li><button type="button" class="home-footer-nav-link" data-footer-tab="draw">Undian grup</button></li>
+            <li><button type="button" class="home-footer-nav-link" data-footer-tab="bracket">Bagan gugur</button></li>
+          </ul>
+        </nav>
 
-        <div class="home-footer-col">
-          <div class="home-footer-col-title">Informasi Turnamen</div>
-          ${f.venueText ? `<div class="home-footer-meta-item"><span>📍</span><span>${_esc(f.venueText)}</span></div>` : ""}
-          ${f.scheduleText ? `<div class="home-footer-meta-item"><span>🗓️</span><span>${_esc(f.scheduleText)}</span></div>` : ""}
-          ${contactRow}
-          ${igRow}
+        <nav class="home-footer-group" aria-label="Peserta dan regulasi">
+          <h3 class="home-footer-group-title">Peserta &amp; regulasi</h3>
+          <ul class="home-footer-nav-list">
+            <li><button type="button" class="home-footer-nav-link" data-footer-tab="teams">Daftar tim &amp; pemain</button></li>
+            <li><button type="button" class="home-footer-nav-link" data-footer-tab="stats">Top skor &amp; disiplin</button></li>
+            <li><button type="button" class="home-footer-nav-link" data-footer-tab="juknis">Peraturan turnamen</button></li>
+          </ul>
+        </nav>
+
+        <div class="home-footer-group home-footer-contact-col">
+          <h3 class="home-footer-group-title">Lokasi &amp; kontak</h3>
+          ${(f.scheduleText || f.venueText) ? `
+            <div class="home-footer-event-highlight">
+              ${f.scheduleText ? `<div class="home-footer-event-date">${_esc(f.scheduleText)}</div>` : ""}
+              ${venueLine ? `<div class="home-footer-event-venue">${venueLine}</div>` : ""}
+            </div>
+          ` : ""}
+          <address class="home-footer-address">
+            ${contactBlock}
+            ${igRow}
+          </address>
         </div>
       </div>
 
       <div class="home-footer-bottom">
-        <span>${_esc(f.copyrightText || defaults.copyrightText)}</span>
+        <span class="home-footer-copyright">${_esc(f.copyrightText || defaults.copyrightText)}</span>
+        <nav class="home-footer-utility-nav" aria-label="Utilitas beranda">
+          <ul class="home-footer-utility-list">
+            <li><button type="button" class="home-footer-utility-link" data-footer-tab="juknis">Peraturan resmi</button></li>
+            <li><button type="button" class="home-footer-utility-link" data-footer-scroll-top="1">Kembali ke atas</button></li>
+            <li style="display: ${isPanitia ? "list-item" : "none"};">
+              <button type="button" id="btnEditHomeFooter" class="btn-edit-footer-admin"
+                style="display: ${isPanitia ? "inline-flex" : "none"};"
+                title="Edit isi footer beranda">
+                Edit footer
+              </button>
+            </li>
+          </ul>
+        </nav>
       </div>
     `;
+
+    this._bindHomeFooterEvents(container);
   },
 
   // RENDER ACC 2026 MVP SPOTLIGHT (HORIZONTAL SWIPABLE CAROUSEL)

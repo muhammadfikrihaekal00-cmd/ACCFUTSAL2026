@@ -3388,6 +3388,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     setVal("footerOrganizerInput", f.organizer);
     setVal("footerScheduleInput", f.scheduleText);
     setVal("footerVenueInput", f.venueText);
+    setVal("footerVenueMapInput", f.venueMapUrl || "");
     setVal("footerContactLabelInput", f.contactLabel);
     setVal("footerContactInfoInput", f.contactInfo);
     setVal("footerInstagramInput", f.socialInstagram);
@@ -3412,17 +3413,21 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       ? window.app.getDefaultFooterConfig()
       : {};
 
+    const rawMapUrl = getVal("footerVenueMapInput");
+    const safeMapUrl = /^https:\/\//i.test(rawMapUrl) ? rawMapUrl : "";
+
     const footerObj = {
       brandTitle: getVal("footerBrandTitleInput") || defaults.brandTitle || "Al-Fayyadh Champions Cup 2026",
       tagline: getVal("footerTaglineInput"),
       organizer: getVal("footerOrganizerInput"),
       scheduleText: getVal("footerScheduleInput"),
       venueText: getVal("footerVenueInput"),
+      venueMapUrl: safeMapUrl,
       contactLabel: getVal("footerContactLabelInput"),
       contactInfo: getVal("footerContactInfoInput"),
       socialInstagram: getVal("footerInstagramInput"),
       extraNote: getVal("footerExtraNoteInput"),
-      copyrightText: getVal("footerCopyrightInput") || defaults.copyrightText || "© 2026 ACC Al-Fayyadh Champions Cup"
+      copyrightText: getVal("footerCopyrightInput") || defaults.copyrightText || "© 2026 Ma'had Tahfizhul Qur'an Al Fayyadh"
     };
 
     if (!app.store.data.config) app.store.data.config = {};
