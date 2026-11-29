@@ -64,7 +64,7 @@ function buildSeedFixtures() {
     id,
     name,
     short_name: shortName,
-    group_name: group,
+    group_letter: group,
     badge_color: '#10b981',
     city: 'Maros',
     official_coach: 'Pelatih Test',
@@ -94,49 +94,49 @@ function buildSeedFixtures() {
   }
 
   const matches = [
-    // SMP Group A: SMP_A1 beats SMP_A2 (3-1), SMP_A2 draws SMP_A3 (2-2) => SMP_A1 = 3 pts GD +2, SMP_A2 = 1 pt GD -2, SMP_A3 = 1 pt GD 0
-    // Wait: make SMP_A1 win 2 matches & SMP_A2 win 1 so rank 1=SMP_A1 (6 pts), rank 2=SMP_A2 (3 pts)
+    // SMP Group A: SMP_A1 beats SMP_A2 (3-1), draws SMP_A3 (2-2) => 4 pts GD +2
+    // SMP_A2 beats SMP_A3 (4-1) => 3 pts GD +1; SMP_A3 => 1 pt GD -3
     {
-      id: 'GA_1_SMP', category: 'SMP', stage: 'group', group_name: 'A',
-      round_name: 'Penyisihan Grup A', home_team_id: 'SMP_A1', away_team_id: 'SMP_A2',
-      home_score: 3, away_score: 1, status: 'finished', match_date: '22 Nov 2026', match_time: '08:00'
+      id: 'GA_1_SMP', stage: 'group', group_letter: 'A',
+      round_name: 'Penyisihan Grup A', home_id: 'SMP_A1', away_id: 'SMP_A2',
+      home_score: 3, away_score: 1, status: 'finished', date: '22 Nov 2026', time: '08:00'
     },
     {
-      id: 'GA_2_SMP', category: 'SMP', stage: 'group', group_name: 'A',
-      round_name: 'Penyisihan Grup A', home_team_id: 'SMP_A1', away_team_id: 'SMP_A3',
-      home_score: 2, away_score: 2, status: 'finished', match_date: '23 Nov 2026', match_time: '08:00'
+      id: 'GA_2_SMP', stage: 'group', group_letter: 'A',
+      round_name: 'Penyisihan Grup A', home_id: 'SMP_A1', away_id: 'SMP_A3',
+      home_score: 2, away_score: 2, status: 'finished', date: '23 Nov 2026', time: '08:00'
     },
     {
-      id: 'GA_3_SMP', category: 'SMP', stage: 'group', group_name: 'A',
-      round_name: 'Penyisihan Grup A', home_team_id: 'SMP_A2', away_team_id: 'SMP_A3',
-      home_score: 4, away_score: 1, status: 'finished', match_date: '24 Nov 2026', match_time: '08:00'
+      id: 'GA_3_SMP', stage: 'group', group_letter: 'A',
+      round_name: 'Penyisihan Grup A', home_id: 'SMP_A2', away_id: 'SMP_A3',
+      home_score: 4, away_score: 1, status: 'finished', date: '24 Nov 2026', time: '08:00'
     },
     // SMP Group B: SMP_B1 beats SMP_B2 (2-0) -> Runner-up Group B is SMP_B2
     {
-      id: 'GB_1_SMP', category: 'SMP', stage: 'group', group_name: 'B',
-      round_name: 'Penyisihan Grup B', home_team_id: 'SMP_B1', away_team_id: 'SMP_B2',
-      home_score: 2, away_score: 0, status: 'finished', match_date: '22 Nov 2026', match_time: '09:00'
+      id: 'GB_1_SMP', stage: 'group', group_letter: 'B',
+      round_name: 'Penyisihan Grup B', home_id: 'SMP_B1', away_id: 'SMP_B2',
+      home_score: 2, away_score: 0, status: 'finished', date: '22 Nov 2026', time: '09:00'
     },
     // QF1_SMP finished with Penalty Shootout: SMP_A1 2 (4) vs SMP_B2 2 (3) -> SMP_A1 advances to SF1_SMP
     {
-      id: 'QF1_SMP', category: 'SMP', stage: 'knockout', knockout_key: 'qf1',
-      round_name: 'Perempat Final 1', home_team_id: 'SMP_A1', away_team_id: 'SMP_B2',
+      id: 'QF1_SMP', stage: 'knockout', group_letter: null,
+      round_name: 'Perempat Final 1', home_id: 'SMP_A1', away_id: 'SMP_B2',
       home_placeholder: 'Juara Grup A', away_placeholder: 'Runner-up Grup B',
       home_score: 2, away_score: 2, penalty_home_score: 4, penalty_away_score: 3,
-      penalty_winner: 'SMP_A1', status: 'finished', match_date: '27 Nov 2026', match_time: '08:00 - 08:45 WITA'
+      penalty_winner: 'SMP_A1', status: 'finished', date: '27 Nov 2026', time: '08:00 - 08:45 WITA'
     },
     // SF1_SMP pending winner of QF1
     {
-      id: 'SF1_SMP', category: 'SMP', stage: 'knockout', knockout_key: 'sf1',
-      round_name: 'Semifinal 1', home_team_id: '', away_team_id: '',
+      id: 'SF1_SMP', stage: 'knockout', group_letter: null,
+      round_name: 'Semifinal 1', home_id: '', away_id: '',
       home_placeholder: 'Pemenang QF 1', away_placeholder: 'Pemenang QF 3',
-      home_score: null, away_score: null, status: 'upcoming', match_date: '28 Nov 2026', match_time: '14:00 - 14:50 WITA'
+      home_score: null, away_score: null, status: 'upcoming', date: '28 Nov 2026', time: '14:00 - 14:50 WITA'
     },
     // SD Group A: SD_A1 beats SD_A2 (5-0)
     {
-      id: 'GA_1_SD', category: 'SD', stage: 'group', group_name: 'A',
-      round_name: 'Penyisihan Grup A', home_team_id: 'SD_A1', away_team_id: 'SD_A2',
-      home_score: 5, away_score: 0, status: 'finished', match_date: '22 Nov 2026', match_time: '10:00'
+      id: 'GA_1_SD', stage: 'group', group_letter: 'A',
+      round_name: 'Penyisihan Grup A', home_id: 'SD_A1', away_id: 'SD_A2',
+      home_score: 5, away_score: 0, status: 'finished', date: '22 Nov 2026', time: '10:00'
     }
   ];
 
@@ -284,22 +284,27 @@ async function run() {
     await page.waitForFunction(() => document.getElementById('saranPromoNotif').hidden === true || !document.getElementById('saranPromoNotif').classList.contains('is-visible'));
     console.log('✓ Saran notification offer & jump-to-form verified');
 
-    // TEST 3: Perhitungan Klasemen (SMP Group A)
-    await page.click('.nav-tabs button[data-tab="standings"]');
-    await page.waitForSelector('#standingsGrid');
+    // TEST 3: Perhitungan Klasemen (SMP Group A) — scroll back to top / klik tab Klasemen
+    await page.click('#homeFooterContent button[data-footer-tab="standings"]');
+    await page.waitForSelector('#groupsStandingsContainer .standings-table');
     const smpStandings = await page.evaluate(() => {
-      const rows = window.app.calculateStandingsForGroup('A', 'SMP');
-      return rows.map(r => ({ id: r.teamId, name: r.teamName, mp: r.played, w: r.won, d: r.drawn, l: r.lost, gf: r.gf, ga: r.ga, gd: r.gd, pts: r.points }));
+      const rows = window.app.store.calculateGroupStandings('A', 'SMP');
+      const domFirstTeam = document.querySelector('#groupsStandingsContainer .group-card:first-child tbody tr:first-child .td-team')?.textContent?.trim() || '';
+      return {
+        domFirstTeam,
+        rows: rows.map(r => ({ id: r.team.id, name: r.team.name, mp: r.mp, w: r.w, d: r.d, l: r.l, gf: r.gf, ga: r.ga, gd: r.gd, pts: r.pts }))
+      };
     });
-    assert.equal(smpStandings[0].id, 'SMP_A1', 'SMP_A1 peringkat 1 Grup A (4 pts: 1M 1S, GD +2)');
-    assert.equal(smpStandings[0].pts, 4);
-    assert.equal(smpStandings[0].gd, 2);
-    assert.equal(smpStandings[1].id, 'SMP_A2', 'SMP_A2 peringkat 2 Grup A (3 pts: 1M 1K, GD +1)');
-    assert.equal(smpStandings[1].pts, 3);
-    assert.equal(smpStandings[1].gd, 1);
-    assert.equal(smpStandings[2].id, 'SMP_A3', 'SMP_A3 peringkat 3 Grup A (1 pt: 1S 1K, GD -3)');
-    assert.equal(smpStandings[2].pts, 1);
-    assert.equal(smpStandings[2].gd, -3);
+    assert(smpStandings.domFirstTeam.includes('SMPN 1 Maros'), 'Tabel klasemen DOM menampilkan SMPN 1 Maros di peringkat 1');
+    assert.equal(smpStandings.rows[0].id, 'SMP_A1', 'SMP_A1 peringkat 1 Grup A (4 pts: 1M 1S, GD +2)');
+    assert.equal(smpStandings.rows[0].pts, 4);
+    assert.equal(smpStandings.rows[0].gd, 2);
+    assert.equal(smpStandings.rows[1].id, 'SMP_A2', 'SMP_A2 peringkat 2 Grup A (3 pts: 1M 1K, GD +1)');
+    assert.equal(smpStandings.rows[1].pts, 3);
+    assert.equal(smpStandings.rows[1].gd, 1);
+    assert.equal(smpStandings.rows[2].id, 'SMP_A3', 'SMP_A3 peringkat 3 Grup A (1 pt: 1S 1K, GD -3)');
+    assert.equal(smpStandings.rows[2].pts, 1);
+    assert.equal(smpStandings.rows[2].gd, -3);
     console.log('✓ Standings calculation check passed (SMP Group A points & GD exact)');
 
     // TEST 4: Progres Bagan Knockout & Skor Penalti (SMP)
@@ -327,12 +332,12 @@ async function run() {
     // TEST 5: Filter Kategori SMP vs SD
     await page.evaluate(() => window.app.setCategory('SD'));
     const sdCheck = await page.evaluate(() => {
-      const sdStandings = window.app.calculateStandingsForGroup('A', 'SD');
+      const sdStandings = window.app.store.calculateGroupStandings('A', 'SD');
       const bracketHtml = document.getElementById('bracketTree')?.innerHTML || '';
       return {
         currentCategory: window.app.currentCategory,
-        firstTeam: sdStandings[0]?.teamId,
-        firstPts: sdStandings[0]?.points,
+        firstTeam: sdStandings[0]?.team?.id,
+        firstPts: sdStandings[0]?.pts,
         hasSdHeader: bracketHtml.includes('KATEGORI SD'),
         leaksSmpTeam: bracketHtml.includes('SMPN 1 Maros')
       };
