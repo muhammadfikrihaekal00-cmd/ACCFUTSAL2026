@@ -328,25 +328,103 @@ async function run() {
     assert(layoutMetrics.saranWidth < layoutMetrics.footerWidth, 'Kotak Saran tampil sebagai box tersendiri lebih ramping dari footer full-bleed');
     assert(layoutMetrics.logoWidth >= 88, `Logo awal footer harus besar (${layoutMetrics.logoWidth}px)`);
 
-    // Verify Champions Showcase sits directly below Statistik Penyelenggaraan & shows SMP winners
+    // Verify Visual 3D Cylinder Podium sits directly below Statistik Penyelenggaraan & shows SMP winners + SD pending + Partial state
     const champsCheck = await page.evaluate(() => {
       const statsEl = document.getElementById('homeStatsShowcase');
       const champsEl = document.getElementById('homeChampionsSection');
       const momentsEl = document.getElementById('accMomentsContainer');
-      const smpCard = document.querySelector('#homeChampionsContainer [data-champ-category="SMP"]');
-      const sdCard = document.querySelector('#homeChampionsContainer [data-champ-category="SD"]');
+      const podium = document.querySelector('#homeChampionsContainer ol.hc-podium');
+      const steps = Array.from(podium ? podium.querySelectorAll(':scope > li.hc-step') : []);
+      const s1 = steps[0], s2 = steps[1], s3 = steps[2];
+      const r1 = s1?.querySelector('.hc-pillar')?.getBoundingClientRect();
+      const r2 = s2?.querySelector('.hc-pillar')?.getBoundingClientRect();
+      const r3 = s3?.querySelector('.hc-pillar')?.getBoundingClientRect();
+      const logos = Array.from(podium ? podium.querySelectorAll('.hc-logo') : []).map(el => {
+        const b = el.getBoundingClientRect();
+        return { tag: el.tagName, w: Math.round(b.width), h: Math.round(b.height) };
+      });
+      const csChamps = champsEl ? getComputedStyle(champsEl) : null;
       return {
         orderStatsToChamps: Boolean(statsEl && champsEl && (statsEl.compareDocumentPosition(champsEl) & Node.DOCUMENT_POSITION_FOLLOWING)),
         orderChampsToMoments: Boolean(champsEl && momentsEl && (champsEl.compareDocumentPosition(momentsEl) & Node.DOCUMENT_POSITION_FOLLOWING)),
-        smpText: smpCard ? smpCard.textContent : '',
-        sdText: sdCard ? sdCard.textContent : ''
+        domRanks: steps.map(el => el.classList.contains('is-1') ? 1 : el.classList.contains('is-2') ? 2 : 3),
+        visualX: { x2: r2?.left || 0, x1: r1?.left || 0, x3: r3?.left || 0 },
+        pillarHeights: { h1: r1?.height || 0, h2: r2?.height || 0, h3: r3?.height || 0 },
+        hasLaurelUse: Boolean(s1?.querySelector('svg.hc-laurel use[href="#acc-laurel"]')),
+        logos,
+        isPending: podium ? podium.classList.contains('is-pending') : true,
+        smpText: podium ? podium.textContent : '',
+        nodeCount: champsEl ? champsEl.querySelectorAll('*').length : 999,
+        padTop: csChamps ? parseFloat(csChamps.paddingTop) : 0,
+        padBottom: csChamps ? parseFloat(csChamps.paddingBottom) : 0
       };
     });
     assert.equal(champsCheck.orderStatsToChamps, true, '#homeChampionsSection berada setelah #homeStatsShowcase');
     assert.equal(champsCheck.orderChampsToMoments, true, '#homeChampionsSection berada sebelum #accMomentsContainer');
-    assert(champsCheck.smpText.includes('SMPN 1 Maros') && champsCheck.smpText.includes('SMPN 2 Turikale') && champsCheck.smpText.includes('SMPN 3 Mandai'), 'Juara 1, 2, dan 3 SMP tampil lengkap di section Informasi Juara');
-    assert(champsCheck.sdText.includes('Menunggu hasil pertandingan'), 'Kategori SD menampilkan placeholder rapi sebelum final SD selesai');
-    console.log('✓ Layout check: Champions Showcase below stats + Kotak Saran + full-bleed footer + big logo verified');
+    assert.deepEqual(champsCheck.domRanks, [1, 2, 3], 'Urutan DOM podium tetap 1 -> 2 -> 3 untuk pembaca layar');
+    assert(champsCheck.visualX.x2 < champsCheck.visualX.x1 && champsCheck.visualX.x1 < champsCheck.visualX.x3, 'Urutan visual CSS podium harus 2 (kiri) - 1 (tengah) - 3 (kanan)');
+    assert(champsCheck.pillarHeights.h1 > champsCheck.pillarHeights.h2 && champsCheck.pillarHeights.h2 > champsCheck.pillarHeights.h3, 'Tinggi silinder harus 1 > 2 > 3');
+    assert.equal(champsCheck.hasLaurelUse, true, 'Pilar Juara 1 memiliki simbol daun salam SVG sprite (#acc-laurel)');
+    assert.equal(champsCheck.isPending, false, 'Kategori SMP sudah memiliki juara');
+    assert(champsCheck.smpText.includes('SMPN 1 Maros') && champsCheck.smpText.includes('SMPN 2 Turikale') && champsCheck.smpText.includes('SMPN 3 Mandai'), 'Juara 1, 2, dan 3 SMP tampil lengkap pada podium');
+    for (const lg of champsCheck.logos) {
+      assert(Math.abs(lg.w - lg.h) <= 1, `Logo podium harus bulat 1:1 (got ${lg.w}x${lg.h})`);
+    }
+    assert(champsCheck.nodeCount <= 45, `Jumlah node DOM section Podium harus ringan (got ${champsCheck.nodeCount})`);
+    assert(champsCheck.padTop >= 50 && champsCheck.padBottom >= 50, `Padding vertikal antar section harus lega (got top=${champsCheck.padTop}, bottom=${champsCheck.padBottom})`);
+
+    // Switch to SD category -> verify pending state ("Belum ditentukan" + circular ? on visible cylinders)
+    await page.click('#homePodiumCategorySwitch button[data-podium-cat="SD"]');
+    const sdPendingCheck = await page.evaluate(() => {
+      const podium = document.querySelector('#homeChampionsContainer ol.hc-podium');
+      const empties = podium ? podium.querySelectorAll('.hc-logo-empty').length : 0;
+      const pillars = podium ? podium.querySelectorAll('.hc-pillar').length : 0;
+      const b = podium ? podium.getBoundingClientRect() : null;
+      return {
+        cat: podium?.dataset.champCategory,
+        isPending: podium?.classList.contains('is-pending'),
+        empties,
+        pillars,
+        width: b?.width || 0,
+        text: podium?.textContent || '',
+        overflowDesktop: document.documentElement.scrollWidth > document.documentElement.clientWidth
+      };
+    });
+    assert.equal(sdPendingCheck.cat, 'SD');
+    assert.equal(sdPendingCheck.isPending, true, 'Kategori SD bertanda is-pending sebelum final selesai');
+    assert.equal(sdPendingCheck.empties, 3, 'Keadaan belum ada juara menampilkan 3 placeholder tanda tanya');
+    assert.equal(sdPendingCheck.pillars, 3, 'Silinder podium tetap tampil saat juara belum ditentukan');
+    assert(sdPendingCheck.text.includes('Belum ditentukan'), 'Teks "Belum ditentukan" tampil di posisi juara kosong');
+    assert.equal(sdPendingCheck.overflowDesktop, false, 'Tidak ada horizontal scroll di desktop');
+
+    // Mobile responsive check (360px wide) + Partial winner check
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.click('#homePodiumCategorySwitch button[data-podium-cat="SMP"]');
+    const mobilePodiumCheck = await page.evaluate(() => {
+      const html = document.documentElement;
+      const steps = Array.from(document.querySelectorAll('#homeChampionsContainer .hc-step'));
+      const r1 = steps[0]?.querySelector('.hc-pillar')?.getBoundingClientRect();
+      const r2 = steps[1]?.querySelector('.hc-pillar')?.getBoundingClientRect();
+      const r3 = steps[2]?.querySelector('.hc-pillar')?.getBoundingClientRect();
+      const logos = Array.from(document.querySelectorAll('#homeChampionsContainer .hc-logo')).map(el => {
+        const b = el.getBoundingClientRect();
+        return { w: Math.round(b.width), h: Math.round(b.height) };
+      });
+      return {
+        scrollW: html.scrollWidth,
+        clientW: html.clientWidth,
+        x2: r2?.left || 0, x1: r1?.left || 0, x3: r3?.left || 0,
+        logos
+      };
+    });
+    assert(mobilePodiumCheck.scrollW <= mobilePodiumCheck.clientW, `Podium mobile 360px tidak boleh memicu horizontal scroll (${mobilePodiumCheck.scrollW} > ${mobilePodiumCheck.clientW})`);
+    assert(mobilePodiumCheck.x2 < mobilePodiumCheck.x1 && mobilePodiumCheck.x1 < mobilePodiumCheck.x3, 'Di mobile 360px urutan visual tetap 2-1-3 sejajar');
+    for (const lg of mobilePodiumCheck.logos) {
+      assert(Math.abs(lg.w - lg.h) <= 1, `Logo podium mobile 360px tetap bulat 1:1 (got ${lg.w}x${lg.h})`);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    console.log('✓ Layout check: 3D Cylinder Podium below stats (DOM 1-2-3 / visual 2-1-3, laurel, pending & mobile 360px) verified');
 
     // Verify Suggestion Promo Notification appears and clicking it scrolls directly to #homeSaranSection
     await page.waitForSelector('#saranPromoNotif.is-visible', { timeout: 4000 });

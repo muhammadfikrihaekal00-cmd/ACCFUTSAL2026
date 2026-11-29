@@ -12,7 +12,7 @@
 
   <!-- Preload Critical Stylesheets & Hero Emblem for Instant LCP -->
   <link rel="preload" as="style" href="/css/styles.css?v=20261128_v88">
-  <link rel="preload" as="style" href="/css/acc-midnight-theme.css?v=20261129_v110">
+  <link rel="preload" as="style" href="/css/acc-midnight-theme.css?v=20261129_v111">
   <link rel="preload" as="image" href="/assets/acc_logo.webp" type="image/webp" fetchpriority="high">
 
   <!-- Preconnect Candidates for Lightning LCP -->
@@ -365,7 +365,7 @@
 
   <!-- Core Stylesheets (Loaded Synchronously for 100% Smooth, Glitch-Free Rendering) -->
   <link rel="stylesheet" href="/css/styles.css?v=20261128_v88">
-  <link rel="stylesheet" href="/css/acc-midnight-theme.css?v=20261129_v110">
+  <link rel="stylesheet" href="/css/acc-midnight-theme.css?v=20261129_v111">
 </head>
 
 <body class="snap-scroll-active">
@@ -552,17 +552,22 @@
       </section>
 
       <!-- INFORMASI JUARA TURNAMEN (SMP & SD) -->
-      <section class="home-champions-section home-slide-section scroll-reveal" id="homeChampionsSection"
+      <section class="home-champions-section scroll-reveal" id="homeChampionsSection"
         aria-labelledby="homeChampionsTitle">
-        <div class="slide-section-header">
-          <div class="slide-kicker-pill">
-            <span class="slide-kicker-dot"></span>
-            <span>PODIUM KEJUARAAN ACC 2026</span>
+        <div class="hc-wrap">
+          <div class="hc-head">
+            <h2 class="hc-title" id="homeChampionsTitle">Podium juara</h2>
+            <p class="hc-subtitle">Tiga tim terbaik ACC Al-Fayyadh Champions Cup 2026.</p>
+            <div class="hc-cat-switch" id="homePodiumCategorySwitch" role="tablist" aria-label="Pilih kategori podium">
+              <button type="button" class="hc-cat-btn is-active" role="tab" aria-selected="true"
+                data-podium-cat="SMP">SMP / MTs</button>
+              <button type="button" class="hc-cat-btn" role="tab" aria-selected="false"
+                data-podium-cat="SD">SD / MI</button>
+            </div>
           </div>
-          <h2 class="slide-main-title" id="homeChampionsTitle">Informasi Juara Turnamen</h2>
-        </div>
-        <div class="home-champions-grid" id="homeChampionsContainer">
-          <!-- Rendered dynamically by app.renderHomeChampions() -->
+          <div id="homeChampionsContainer">
+            <!-- Rendered dynamically by app.renderHomeChampions() -->
+          </div>
         </div>
       </section>
 
@@ -1409,6 +1414,22 @@
     <symbol id="acc-i-map" viewBox="0 0 24 24">
       <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
       <circle cx="12" cy="10" r="3" />
+    </symbol>
+    <symbol id="acc-laurel" viewBox="0 0 100 100">
+      <ellipse cx="29.9" cy="80.7" rx="4.0" ry="9.2" transform="rotate(327 29.9 80.7)" />
+      <ellipse cx="70.1" cy="80.7" rx="4.0" ry="9.2" transform="rotate(213 70.1 80.7)" />
+      <ellipse cx="21.3" cy="72.1" rx="4.3" ry="9.8" transform="rotate(347 21.3 72.1)" />
+      <ellipse cx="78.7" cy="72.1" rx="4.3" ry="9.8" transform="rotate(193 78.7 72.1)" />
+      <ellipse cx="16.2" cy="61.1" rx="4.5" ry="10.3" transform="rotate(367 16.2 61.1)" />
+      <ellipse cx="83.8" cy="61.1" rx="4.5" ry="10.3" transform="rotate(173 83.8 61.1)" />
+      <ellipse cx="15.1" cy="48.9" rx="4.5" ry="10.2" transform="rotate(387 15.1 48.9)" />
+      <ellipse cx="84.9" cy="48.9" rx="4.5" ry="10.2" transform="rotate(153 84.9 48.9)" />
+      <ellipse cx="18.3" cy="37.2" rx="4.2" ry="9.7" transform="rotate(407 18.3 37.2)" />
+      <ellipse cx="81.7" cy="37.2" rx="4.2" ry="9.7" transform="rotate(133 81.7 37.2)" />
+      <ellipse cx="25.3" cy="27.3" rx="4.0" ry="9.1" transform="rotate(427 25.3 27.3)" />
+      <ellipse cx="74.7" cy="27.3" rx="4.0" ry="9.1" transform="rotate(113 74.7 27.3)" />
+      <ellipse cx="35.2" cy="20.3" rx="3.8" ry="8.6" transform="rotate(447 35.2 20.3)" />
+      <ellipse cx="64.8" cy="20.3" rx="3.8" ry="8.6" transform="rotate(93 64.8 20.3)" />
     </symbol>
   </svg>
 
@@ -3649,7 +3670,7 @@
   <script defer src="/js/security.js?v=20261129_v104"></script>
   <script defer src="/js/supabase-client.js?v=20261129_v104"></script>
   <script defer src="/js/data.js?v=20261129_v104"></script>
-  <script defer src="/js/app.js?v=20261129_v110"></script>
+  <script defer src="/js/app.js?v=20261129_v111"></script>
   <script defer src="/js/saran.js?v=20261129_v103"></script>
 
   <!-- Auto-Cleaner for PWA Caches & Stale Registrations -->

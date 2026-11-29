@@ -2156,6 +2156,7 @@ var app = window.app = Object.assign(window.app || {}, {
     if (cat !== "SMP" && cat !== "SD") cat = "SMP";
     this.currentCategory = cat;
     this.currentDrawCat = cat;
+    this.homePodiumCategory = cat;
     this.filterTeam = "all";
     this._lastTeamFilterKey = null;
     localStorage.setItem("acc_active_category", cat);
@@ -4928,71 +4929,70 @@ var app = window.app = Object.assign(window.app || {}, {
 
     this.store.syncKnockoutFromStandings();
 
-    const categories = [
-      { id: "SMP", title: "Kategori SMP / MTs", badge: "🏆 SMP" },
-      { id: "SD", title: "Kategori SD / MI", badge: "🎒 SD" }
-    ];
+    if (this.homePodiumCategory !== "SMP" && this.homePodiumCategory !== "SD") {
+      this.homePodiumCategory = this.currentCategory === "SD" ? "SD" : "SMP";
+    }
+    const activeCat = this.homePodiumCategory;
 
-    const renderTeamAvatar = (team, fallbackColor = "#10b981") => {
+    const switchEl = document.getElementById("homePodiumCategorySwitch");
+    if (switchEl) {
+      switchEl.querySelectorAll("[data-podium-cat]").forEach(btn => {
+        const isSelected = btn.dataset.podiumCat === activeCat;
+        btn.classList.toggle("is-active", isSelected);
+        btn.setAttribute("aria-selected", isSelected ? "true" : "false");
+      });
+      if (!switchEl.dataset.podiumBound) {
+        switchEl.dataset.podiumBound = "1";
+        switchEl.addEventListener("click", (e) => {
+          const btn = e.target && e.target.closest ? e.target.closest("[data-podium-cat]") : null;
+          if (!btn) return;
+          const nextCat = btn.dataset.podiumCat;
+          if (nextCat === "SMP" || nextCat === "SD") {
+            this.homePodiumCategory = nextCat;
+            this.renderHomeChampions();
+          }
+        });
+      }
+    }
+
+    const summary = this.getCategoryPodiumSummary(activeCat);
+    const hasAnyWinner = Boolean(summary.champTeam || summary.runnerUpTeam || summary.thirdTeam);
+
+    const renderSlotVisual = (team, imgSize) => {
       if (!team) {
-        return `<span class="hc-avatar hc-avatar-empty">⏳</span>`;
+        return `<span class="hc-logo hc-logo-empty" aria-hidden="true">?</span>`;
       }
       const safeLogo = team.logo ? _safeImg(team.logo, "") : "";
       if (safeLogo) {
-        return `<span class="hc-avatar has-logo"><img src="${_esc(safeLogo)}"${_logoCorsAttr(safeLogo)} alt="${_esc(team.name)}" loading="lazy" decoding="async" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)"></span>`;
+        return `<img class="hc-logo" src="${_esc(safeLogo)}"${_logoCorsAttr(safeLogo)} alt="" width="${imgSize}" height="${imgSize}" loading="lazy" decoding="async" fetchpriority="low">`;
       }
-      const initials = (team.shortName || team.name || "ACC").substring(0, 3).toUpperCase();
-      return `<span class="hc-avatar" style="background: ${_safeCol(team.badgeColor, fallbackColor)};">${_esc(initials)}</span>`;
+      const initials = (team.shortName || team.name || "ACC").substring(0, 2).toUpperCase();
+      return `<span class="hc-logo hc-logo-initials" aria-hidden="true" style="background: ${_safeCol(team.badgeColor, "#403a63")};">${_esc(initials)}</span>`;
     };
 
-    const renderPodiumRow = (rankLabel, medal, team, scoreLabel, variantClass) => {
-      const isInteractive = Boolean(team && team.id);
-      const tagOpen = isInteractive
-        ? `<div class="hc-rank-row ${variantClass}" data-action="open-team" data-team-id="${_esc(team.id)}" title="Klik untuk melihat profil tim ${_esc(team.name)}">`
-        : `<div class="hc-rank-row ${variantClass} is-pending">`;
-      const teamTitle = team ? _esc(team.name) : "Menunggu hasil pertandingan";
-      const cityText = team && team.city ? _esc(team.city) : "";
-      return `
-        ${tagOpen}
-          ${renderTeamAvatar(team)}
-          <div class="hc-rank-info">
-            <div class="hc-rank-meta">
-              <span class="hc-medal-label">${medal} ${_esc(rankLabel)}</span>
-              ${scoreLabel ? `<span class="hc-score-pill">${_esc(scoreLabel)}</span>` : ""}
-            </div>
-            <div class="hc-team-name">${teamTitle}</div>
-            ${cityText ? `<div class="hc-team-sub">📍 ${cityText}</div>` : ""}
-          </div>
-        </div>
-      `;
-    };
+    const slots = [
+      { rank: 1, hiddenLabel: "Juara 1: ", imgSize: 120, team: summary.champTeam },
+      { rank: 2, hiddenLabel: "Juara 2: ", imgSize: 96, team: summary.runnerUpTeam },
+      { rank: 3, hiddenLabel: "Juara 3: ", imgSize: 96, team: summary.thirdTeam }
+    ];
 
-    container.innerHTML = categories.map(cat => {
-      const summary = this.getCategoryPodiumSummary(cat.id);
-      const hasAnyWinner = Boolean(summary.champTeam || summary.runnerUpTeam || summary.thirdTeam);
+    const stepsHtml = slots.map(slot => {
+      const team = slot.team;
+      const pendingCls = team ? "" : " is-slot-pending";
+      const teamBody = team
+        ? `<button type="button" class="hc-team hc-team-btn" data-action="open-team" data-team-id="${_esc(team.id)}" title="Lihat profil tim ${_esc(team.name)}">${renderSlotVisual(team, slot.imgSize)}<span class="hc-name"><span class="visually-hidden">${slot.hiddenLabel}</span>${_esc(team.name)}</span></button>`
+        : `<div class="hc-team">${renderSlotVisual(null, slot.imgSize)}<p class="hc-name"><span class="visually-hidden">${slot.hiddenLabel}</span>Belum ditentukan</p></div>`;
+      const laurelHtml = slot.rank === 1 ? `<svg class="hc-laurel" aria-hidden="true"><use href="#acc-laurel"/></svg>` : "";
 
-      return `
-        <article class="home-champion-cat-card" data-champ-category="${cat.id}">
-          <header class="hc-card-header">
-            <div class="hc-cat-title-wrap">
-              <span class="hc-cat-badge ${cat.id === "SD" ? "is-sd" : "is-smp"}">${cat.badge}</span>
-              <h3 class="hc-cat-heading">${_esc(cat.title)}</h3>
-            </div>
-            <button type="button" class="hc-bracket-link-btn" data-champ-bracket="${cat.id}">
-              Lihat bagan ➔
-            </button>
-          </header>
-
-          <div class="hc-podium-list">
-            ${renderPodiumRow("Juara 1 • Champion", "🥇", summary.champTeam, summary.finalScoreText ? `Final ${summary.finalScoreText}` : "", "is-gold")}
-            ${renderPodiumRow("Juara 2 • Runner-up", "🥈", summary.runnerUpTeam, "", "is-silver")}
-            ${renderPodiumRow("Juara 3", "🥉", summary.thirdTeam, summary.thirdScoreText ? `Juara 3 ${summary.thirdScoreText}` : "", "is-bronze")}
-          </div>
-
-          ${!hasAnyWinner ? `<p class="hc-pending-note">Daftar juara terisi otomatis setelah Grand Final &amp; Perebutan Juara 3 selesai.</p>` : ""}
-        </article>
-      `;
+      return `<li class="hc-step is-${slot.rank}${pendingCls}">${teamBody}<div class="hc-pillar" aria-hidden="true">${laurelHtml}<span class="hc-num">${slot.rank}</span></div></li>`;
     }).join("");
+
+    container.innerHTML = `
+      <ol class="hc-podium${hasAnyWinner ? "" : " is-pending"}" data-champ-category="${_esc(activeCat)}">${stepsHtml}</ol>
+      <div class="hc-actions">
+        <button type="button" class="hc-bracket-link-btn" data-champ-bracket="${_esc(activeCat)}">Lihat Bagan ${_esc(activeCat)} ➔</button>
+      </div>
+    `;
 
     if (!container.dataset.champBound) {
       container.dataset.champBound = "1";
@@ -8140,6 +8140,7 @@ var app = window.app = Object.assign(window.app || {}, {
     if (cat !== "SMP" && cat !== "SD") cat = "SMP";
     this.currentCategory = cat;
     this.currentDrawCat = cat;
+    this.homePodiumCategory = cat;
     this.filterTeam = "all";
     this._lastTeamFilterKey = null;
     localStorage.setItem("acc_active_category", cat);
