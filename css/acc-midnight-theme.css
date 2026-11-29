@@ -9138,3 +9138,135 @@ html.home-lenis body.snap-scroll-active {
 #homeStatsShowcase .stat-val {
   font-variant-numeric: tabular-nums;
 }
+
+/* ============================================================================
+   PPT SLIDE RHYTHM, BOXLESS STATS & ALIGNED MOMENTS HEADER (8 HOME SECTIONS)
+   ============================================================================ */
+#pane-home #homeNewsContainer:empty {
+  display: none !important;
+  margin: 0 !important;
+}
+
+#pane-home>#homeHeroFullscreen,
+#pane-home>#homeStatsShowcase,
+#pane-home>#homeChampionsSection,
+#pane-home>#accMomentsContainer,
+#pane-home>#mvpSpotlightSection,
+#pane-home>#sponsorsShowcaseBar {
+  margin-bottom: clamp(36px, 5.5vw, 72px) !important;
+}
+
+#pane-home>#homeSaranSection {
+  width: min(100%, 720px) !important;
+  max-width: 720px !important;
+  margin: 0 auto clamp(36px, 5.5vw, 72px) !important;
+  padding: clamp(28px, 5vw, 48px) clamp(20px, 4vw, 40px) !important;
+}
+
+body.has-home-footer main.container {
+  padding-bottom: 0 !important;
+}
+
+@media (min-height: 541px) {
+  #homeHeroFullscreen,
+  #homeStatsShowcase,
+  #homeChampionsSection,
+  #accMomentsContainer.home-slide-section,
+  #mvpSpotlightSection.home-slide-section,
+  #sponsorsShowcaseBar.home-slide-section {
+    min-height: calc(100svh - 76px) !important;
+    min-height: calc(100dvh - 76px) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: center !important;
+  }
+}
+
+@media (min-width: 981px) and (min-height: 541px) {
+  #homeHeroFullscreen,
+  #homeStatsShowcase,
+  #homeChampionsSection,
+  #accMomentsContainer.home-slide-section,
+  #mvpSpotlightSection.home-slide-section,
+  #sponsorsShowcaseBar.home-slide-section {
+    min-height: calc(100vh - 88px) !important;
+  }
+}
+
+/* 2. Statistik Penyelenggaraan: tanpa box, menyatu bersih dengan background */
+#homeStatsShowcase .hero-quick-stats {
+  width: 100% !important;
+  max-width: 920px !important;
+  gap: clamp(12px, 3vw, 36px) !important;
+}
+
+#homeStatsShowcase .stat-pill,
+#homeStatsShowcase .stat-pill:hover {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: clamp(12px, 2.5vw, 24px) clamp(6px, 1.5vw, 16px) !important;
+  transform: none !important;
+}
+
+#homeStatsShowcase .stat-val {
+  font-size: clamp(2.35rem, 5.4vw, 3.85rem) !important;
+  font-weight: 900 !important;
+  color: #f8fafc !important;
+  letter-spacing: -0.025em !important;
+  margin-bottom: 8px !important;
+}
+
+#homeStatsShowcase .stat-lbl {
+  font-size: clamp(0.8rem, 1.5vw, 0.96rem) !important;
+  color: #cbd5e1 !important;
+  font-weight: 600 !important;
+}
+
+/* 4. Momen: judul/HIGHLIGHTS rata kiri penuh, panah & tombol rata kanan penuh */
+#accMomentsContainer .moments-header-row {
+  width: 100% !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  flex-wrap: nowrap !important;
+  margin-bottom: clamp(16px, 2.5vw, 24px) !important;
+  box-sizing: border-box !important;
+}
+
+#accMomentsContainer .moments-title-wrap {
+  align-items: flex-start !important;
+  text-align: left !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+#accMomentsContainer .moments-controls-wrap {
+  width: auto !important;
+  margin-left: auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  flex-wrap: wrap !important;
+  gap: 10px !important;
+  flex-shrink: 0 !important;
+}
+
+#accMomentsContainer .moments-carousel-wrapper {
+  width: 100% !important;
+}
+
+/* 5. MVP: lebar header & wrapper sejajar penuh di dalam slide */
+#mvpSpotlightSection .mvp-slide-header,
+#mvpSpotlightSection .mvp-carousel-wrapper,
+#mvpSpotlightSection #mvpEmptyAdminNotice,
+#mvpSpotlightSection #mvpCarouselDots {
+  width: 100% !important;
+}
