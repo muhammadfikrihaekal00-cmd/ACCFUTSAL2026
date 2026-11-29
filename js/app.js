@@ -4853,7 +4853,6 @@ var app = window.app = Object.assign(window.app || {}, {
     const newsList = Array.isArray(homeData.news) ? homeData.news : [];
     if (newsSection) newsSection.style.display = newsList.length > 0 ? "" : "none";
     if (newsContainer) {
-      newsContainer.style.display = newsList.length > 0 ? "" : "none";
       newsContainer.innerHTML = newsList.map((n, idx) => `
         <div class="news-card scroll-reveal ${idx % 2 === 1 ? 'reveal-right' : ''}" data-action="open-news" data-news-id="${_esc(n.id)}" style="cursor: pointer;" title="Klik untuk membaca selengkapnya">
           <div class="news-header-meta">
