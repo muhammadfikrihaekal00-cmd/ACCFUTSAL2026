@@ -4725,6 +4725,11 @@ var app = window.app = Object.assign(window.app || {}, {
       const isHomeTab = tabId === "home";
       document.documentElement.classList.toggle("snap-scroll-active", isHomeTab);
       document.body.classList.toggle("snap-scroll-active", isHomeTab);
+      document.body.classList.toggle("has-home-footer", isHomeTab);
+      const homeFooterEl = document.getElementById("homeFooterSection");
+      if (homeFooterEl) {
+        homeFooterEl.style.display = isHomeTab ? "block" : "none";
+      }
 
       this.renderCurrentView();
       this.updateFloatingCategoryVisibility();
@@ -4983,7 +4988,7 @@ var app = window.app = Object.assign(window.app || {}, {
       <div class="home-footer-main">
         <div class="home-footer-brand">
           <div class="home-footer-brand-head">
-            <img src="/assets/acc_logo.webp" alt="Logo resmi Al-Fayyadh Champions Cup 2026" width="52" height="52" loading="lazy" decoding="async" class="home-footer-logo">
+            <img src="/assets/acc_logo.webp" alt="Logo resmi Al-Fayyadh Champions Cup 2026" width="104" height="104" loading="lazy" decoding="async" class="home-footer-logo">
             <h2 class="home-footer-title">${_esc(f.brandTitle || defaults.brandTitle)}</h2>
           </div>
           <p class="home-footer-tagline">${_esc(f.tagline || defaults.tagline)}</p>
