@@ -2458,7 +2458,9 @@ var app = window.app = Object.assign(window.app || {}, {
         isSyncing = false; // Reset sync lock instantly upon phone wake
         if (window.SupabaseService && typeof window.SupabaseService.setupRealtimeSubscriptions === 'function') {
           try {
-            if (!window.SupabaseService.channel || window.SupabaseService.channel.state !== 'joined') {
+            const rtCh = window.SupabaseService.channel;
+            if (!rtCh || (rtCh.state !== 'joined' && rtCh.state !== 'joining')) {
+              window.SupabaseService._rtRetryCount = 0;
               window.SupabaseService.setupRealtimeSubscriptions();
             }
           } catch (_) { }

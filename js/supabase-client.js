@@ -17,6 +17,9 @@
       this.channel = null;
       this.listeners = [];
       this.isRealtimeConnected = false;
+      this._rtGen = 0;
+      this._rtRetryTimer = null;
+      this._rtRetryCount = 0;
       this.init();
     }
 
@@ -333,16 +336,32 @@
     }
 
     // Real-Time WebSocket channels for live score & tournament updates
-    setupRealtimeSubscriptions() {
+    setupRealtimeSubscriptions(force = false) {
       if (!this.client) return;
+      if (!force && this.channel && (this.channel.state === 'joined' || this.channel.state === 'joining')) {
+        return;
+      }
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+
+      if (this._rtRetryTimer) {
+        clearTimeout(this._rtRetryTimer);
+        this._rtRetryTimer = null;
+      }
+
+      const myGen = ++this._rtGen;
+      const prevChannel = this.channel;
+      this.channel = null;
+
+      if (prevChannel) {
+        try {
+          this.client.removeChannel(prevChannel);
+        } catch (e) { }
+      }
 
       try {
-        if (this.channel) {
-          try {
-            this.client.removeChannel(this.channel);
-          } catch (e) { }
-        }
-        this.channel = this.client.channel('tournament_live_channel')
+        const ch = this.client.channel('tournament_live_channel')
           .on('postgres_changes', { event: '*', schema: 'public', table: 'matches' }, payload => {
             if (payload.eventType === 'DELETE') {
               this.notifyListeners('matches', { id: payload.old && payload.old.id, _deleted: true });
@@ -373,19 +392,37 @@
             } else {
               this.notifyListeners('sponsors', payload.new || payload.old);
             }
-          })
-          .subscribe((status) => {
-            if (status === 'SUBSCRIBED') {
-              this.isRealtimeConnected = true;
-              console.log("🟢 Realtime channel Supabase aktif terhubung!");
-            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-              this.isRealtimeConnected = false;
-              console.warn("⚠️ Realtime channel terputus, menghubungkan ulang...");
-              setTimeout(() => {
-                if (navigator.onLine) this.setupRealtimeSubscriptions();
-              }, 3000);
-            }
           });
+
+        this.channel = ch;
+        ch.subscribe((status) => {
+          // Abaikan event CLOSED/ERROR dari channel lama yang sengaja diganti
+          if (myGen !== this._rtGen || ch !== this.channel) return;
+
+          if (status === 'SUBSCRIBED') {
+            this.isRealtimeConnected = true;
+            this._rtRetryCount = 0;
+            console.log("🟢 Realtime channel Supabase aktif terhubung!");
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            this.isRealtimeConnected = false;
+            if (!navigator.onLine) return;
+            if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+            if (this._rtRetryCount >= 6) {
+              console.warn("⚠️ Realtime gagal setelah 6x percobaan, beralih ke polling 30s hemat kuota.");
+              return;
+            }
+            const delayMs = Math.min(60000, 5000 * Math.pow(2, this._rtRetryCount)) + Math.round(Math.random() * 1000);
+            this._rtRetryCount += 1;
+            if (this._rtRetryTimer) clearTimeout(this._rtRetryTimer);
+            this._rtRetryTimer = setTimeout(() => {
+              this._rtRetryTimer = null;
+              if (myGen !== this._rtGen) return;
+              if (navigator.onLine && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) {
+                this.setupRealtimeSubscriptions(true);
+              }
+            }, delayMs);
+          }
+        });
       } catch (e) {
         this.isRealtimeConnected = false;
         console.warn("Realtime subscription fallback error:", e);
