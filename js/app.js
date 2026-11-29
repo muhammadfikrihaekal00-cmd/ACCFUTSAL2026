@@ -6357,8 +6357,24 @@ var app = window.app = Object.assign(window.app || {}, {
       const isHomeWinner = isFinished && winnerId === m.homeId;
       const isAwayWinner = isFinished && winnerId === m.awayId;
 
-      const homeScore = (hasDeterminedHome && hasDeterminedAway) ? (isLive ? (m.homeScoreLive ?? 0) : (isFinished ? (hasPenalties ? `${m.homeScore} <small style="color:#ca8a04; font-size:0.72rem; font-weight:800;">(${m.penaltyHomeScore})</small>` : m.homeScore) : "-")) : "-";
-      const awayScore = (hasDeterminedHome && hasDeterminedAway) ? (isLive ? (m.awayScoreLive ?? 0) : (isFinished ? (hasPenalties ? `${m.awayScore} <small style="color:#ca8a04; font-size:0.72rem; font-weight:800;">(${m.penaltyAwayScore})</small>` : m.awayScore) : "-")) : "-";
+      const homeScoreHtml = (hasDeterminedHome && hasDeterminedAway)
+        ? (isLive
+          ? _esc(m.homeScoreLive ?? 0)
+          : (isFinished
+            ? (hasPenalties
+              ? `${_esc(m.homeScore)} <small style="color:#ca8a04; font-size:0.72rem; font-weight:800;">(${_esc(m.penaltyHomeScore)})</small>`
+              : _esc(m.homeScore))
+            : "-"))
+        : "-";
+      const awayScoreHtml = (hasDeterminedHome && hasDeterminedAway)
+        ? (isLive
+          ? _esc(m.awayScoreLive ?? 0)
+          : (isFinished
+            ? (hasPenalties
+              ? `${_esc(m.awayScore)} <small style="color:#ca8a04; font-size:0.72rem; font-weight:800;">(${_esc(m.penaltyAwayScore)})</small>`
+              : _esc(m.awayScore))
+            : "-"))
+        : "-";
 
       // Seed / placeholder hint (e.g., 1A, 2B, QF1)
       let homeSeed = "";
@@ -6382,14 +6398,14 @@ var app = window.app = Object.assign(window.app || {}, {
 
       let statusBadge = "";
       if (isLive) {
-        statusBadge = `<span class="bracket-status-chip live"><span class="pulse-dot"></span> LIVE ${m.liveMinute || ''}</span>`;
+        statusBadge = `<span class="bracket-status-chip live"><span class="pulse-dot"></span> LIVE ${_esc(m.liveMinute || '')}</span>`;
       } else if (isFinished) {
         statusBadge = hasPenalties
-          ? `<span class="bracket-status-chip ft" style="background:rgba(234,179,8,0.15); color:#ca8a04; border-color:rgba(234,179,8,0.4);">FT (Pen. ${m.penaltyHomeScore}-${m.penaltyAwayScore})</span>`
+          ? `<span class="bracket-status-chip ft" style="background:rgba(234,179,8,0.15); color:#ca8a04; border-color:rgba(234,179,8,0.4);">FT (Pen. ${_esc(m.penaltyHomeScore)}-${_esc(m.penaltyAwayScore)})</span>`
           : `<span class="bracket-status-chip ft">FT • Selesai</span>`;
       } else {
         const timeDisplay = m.time ? m.time.replace(' WIB', '') : 'Waktu TBD';
-        statusBadge = `<span class="bracket-status-chip upcoming">⏰ ${timeDisplay}</span>`;
+        statusBadge = `<span class="bracket-status-chip upcoming">⏰ ${_esc(timeDisplay)}</span>`;
       }
 
       const isFinal = cardType === "final";
@@ -6430,7 +6446,7 @@ var app = window.app = Object.assign(window.app || {}, {
                 <div class="bracket-team-name ${!hasDeterminedHome ? 'text-placeholder' : ''}" title="${_esc(homeName)}">${_esc(homeName)}</div>
                 ${homeSeed ? `<span class="bracket-team-seed">${_esc(homeSeed)}</span>` : ''}
               </div>
-              <div class="bracket-score-val">${_esc(homeScore)}</div>
+              <div class="bracket-score-val">${homeScoreHtml}</div>
             </div>
 
             <!-- AWAY -->
@@ -6442,7 +6458,7 @@ var app = window.app = Object.assign(window.app || {}, {
                 <div class="bracket-team-name ${!hasDeterminedAway ? 'text-placeholder' : ''}" title="${_esc(awayName)}">${_esc(awayName)}</div>
                 ${awaySeed ? `<span class="bracket-team-seed">${_esc(awaySeed)}</span>` : ''}
               </div>
-              <div class="bracket-score-val">${_esc(awayScore)}</div>
+              <div class="bracket-score-val">${awayScoreHtml}</div>
             </div>
           </div>
         </div>
@@ -6559,20 +6575,20 @@ var app = window.app = Object.assign(window.app || {}, {
                     <span>🏆</span>
                   </div>
                   <div class="champ-content-row">
-                    <div class="champ-logo-wrap" style="border-color: ${champTeam.badgeColor || '#f59e0b'};">
-                      ${champTeam.logo ? `<img src="${champTeam.logo}" alt="${champTeam.name}">` : `<span class="champ-logo-fallback" style="background:${champTeam.badgeColor || '#059669'};">${(champTeam.shortName || 'ACC').substring(0, 3)}</span>`}
+                    <div class="champ-logo-wrap" style="border-color: ${_safeCol(champTeam.badgeColor, '#f59e0b')};">
+                      ${_safeImg(champTeam.logo, '') ? `<img src="${_esc(_safeImg(champTeam.logo, ''))}" alt="${_esc(champTeam.name)}">` : `<span class="champ-logo-fallback" style="background:${_safeCol(champTeam.badgeColor, '#059669')};">${_esc((champTeam.shortName || 'ACC').substring(0, 3))}</span>`}
                       <div class="champ-crown-badge">👑</div>
                     </div>
                     <div class="champ-info-text">
                       <div class="champ-podium-label">JUARA 1 (CHAMPION) • ${isSMP ? 'SMP' : 'SD'}</div>
-                      <div class="champ-school-title" title="${champTeam.name}">${champTeam.name}</div>
-                      <div class="champ-school-sub">📍 ${champTeam.city || 'Maros'} • Kampiun & Pemegang Trofi ACC 2026</div>
+                      <div class="champ-school-title" title="${_esc(champTeam.name)}">${_esc(champTeam.name)}</div>
+                      <div class="champ-school-sub">📍 ${_esc(champTeam.city || 'Maros')} • Kampiun & Pemegang Trofi ACC 2026</div>
                     </div>
                   </div>
                   ${runnerUpTeam || thirdTeam ? `
                     <div class="champ-podium-pills">
-                      ${runnerUpTeam ? `<div class="champ-pill champ-pill-silver">🥈 Juara 2: <strong>${runnerUpTeam.name}</strong></div>` : ''}
-                      ${thirdTeam ? `<div class="champ-pill champ-pill-bronze">🥉 Juara 3: <strong>${thirdTeam.name}</strong></div>` : ''}
+                      ${runnerUpTeam ? `<div class="champ-pill champ-pill-silver">🥈 Juara 2: <strong>${_esc(runnerUpTeam.name)}</strong></div>` : ''}
+                      ${thirdTeam ? `<div class="champ-pill champ-pill-bronze">🥉 Juara 3: <strong>${_esc(thirdTeam.name)}</strong></div>` : ''}
                     </div>
                   ` : ''}
                 </div>
