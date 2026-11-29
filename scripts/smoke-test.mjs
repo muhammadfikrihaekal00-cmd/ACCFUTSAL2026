@@ -408,7 +408,24 @@ async function run() {
     assert(!podiumContrast.cardBg.includes('rgb(255, 251, 235)'), 'Kartu podium juara tidak memakai latar krem terang');
     assert.equal(podiumContrast.titleColor, 'rgb(255, 255, 255)', 'Judul juara tampil putih tajam di latar gelap');
     assert(podiumContrast.tagLumDiff > 0.35, 'Badge BAGAN KHUSUS JUARA 1 berkontras gelap di atas emas');
-    console.log('✓ Knockout bracket penalty rendering, winner advancement & podium contrast verified');
+
+    // Verify zero overlap between Center Column (Podium / Final / 3rd) and Semifinal 2 card
+    const bracketGeometry = await page.evaluate(() => {
+      const podium = document.querySelector('#bracketTree .bracket-champion-podium-card').getBoundingClientRect();
+      const finalCard = document.querySelector('#bracketTree [data-match-id="FINAL_SMP"]').getBoundingClientRect();
+      const thirdCard = document.querySelector('#bracketTree [data-match-id="3RD_SMP"]').getBoundingClientRect();
+      const sf2Card = document.querySelector('#bracketTree [data-match-id="SF2_SMP"]').getBoundingClientRect();
+      return {
+        podiumRight: Math.round(podium.right),
+        finalRight: Math.round(finalCard.right),
+        thirdRight: Math.round(thirdCard.right),
+        sf2Left: Math.round(sf2Card.left)
+      };
+    });
+    assert(bracketGeometry.podiumRight < bracketGeometry.sf2Left, `Podium (${bracketGeometry.podiumRight}) tidak boleh menabrak SF2 (${bracketGeometry.sf2Left})`);
+    assert(bracketGeometry.finalRight < bracketGeometry.sf2Left, `Grand Final (${bracketGeometry.finalRight}) tidak boleh tertutup SF2 (${bracketGeometry.sf2Left})`);
+    assert(bracketGeometry.thirdRight < bracketGeometry.sf2Left, `Juara 3 (${bracketGeometry.thirdRight}) tidak boleh menabrak SF2 (${bracketGeometry.sf2Left})`);
+    console.log('✓ Knockout bracket penalty rendering, winner advancement, podium contrast & zero-overlap verified');
 
     // TEST 5: Filter Kategori SMP vs SD
     await page.evaluate(() => window.app.setCategory('SD'));

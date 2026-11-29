@@ -2321,6 +2321,63 @@ textarea:focus {
   border-left-color: #f59e0b !important;
 }
 
+/* Bracket Tree Anti-Overlap Locks (Mencegah Podium / Final / Juara 3 Melebar ke Kolom Semifinal 2) */
+.bracket-tree-container {
+  width: max-content !important;
+  min-width: 1290px !important;
+}
+
+.bracket-header-cell {
+  flex-shrink: 0 !important;
+}
+
+.bracket-header-cell.col-final,
+.bracket-col-final,
+.bracket-col-center {
+  width: 300px !important;
+}
+
+.bracket-col-final,
+.bracket-col-center {
+  grid-template-columns: minmax(0, 1fr) !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+
+.bracket-podium-slot,
+.bracket-final-slot,
+.bracket-bronze-slot,
+.bracket-sf-slot {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+.bracket-match-card,
+.bracket-champion-podium-card,
+.bracket-trophy-top {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+.champ-content-row,
+.champ-info-text,
+.champ-podium-pills,
+.champ-pill,
+.bracket-team-line,
+.bracket-team-left {
+  min-width: 0 !important;
+}
+
+.bracket-team-name,
+.bracket-match-card.is-final .bracket-team-name {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
 .match-card-header,
 .standings-card-header,
 .group-header,
