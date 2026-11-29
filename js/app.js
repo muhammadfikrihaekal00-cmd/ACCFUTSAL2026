@@ -5054,6 +5054,15 @@ var app = window.app = Object.assign(window.app || {}, {
     return `tel:${digits}`;
   },
 
+  _buildFooterWhatsAppHref(rawContact) {
+    const str = String(rawContact || "");
+    const match = str.match(/(\+?\d[\d\s\-().]{6,}\d)/);
+    if (!match) return "";
+    const waTemplate = "Halo Admin Panitia ACC 2026, saya ingin menanyakan informasi seputar turnamen.";
+    const waUrl = this.getWhatsAppUrl(match[1], waTemplate);
+    return waUrl && waUrl !== "#" ? waUrl : "";
+  },
+
   _formatFooterContactDisplay(rawContact) {
     const str = String(rawContact || "").trim();
     const picMatch = str.match(/^(.*?)(\([^()]+\))(.*)$/);
@@ -5113,13 +5122,13 @@ var app = window.app = Object.assign(window.app || {}, {
           </li>`)
       : "";
 
-    const telHref = this._buildFooterTelHref(f.contactInfo);
+    const waContactHref = this._buildFooterWhatsAppHref(f.contactInfo);
     const formattedContact = this._formatFooterContactDisplay(f.contactInfo);
     const contactRow = f.contactInfo
-      ? (telHref
-        ? `<li><a href="${_esc(telHref)}" class="home-footer-icon-link">
+      ? (waContactHref
+        ? `<li><a href="${_esc(waContactHref)}" target="_blank" rel="noopener noreferrer" class="home-footer-icon-link" title="Chat Admin Panitia via WhatsApp">
             <svg aria-hidden="true"><use href="#acc-i-phone"/></svg>
-            <span>${formattedContact}</span>
+            <span>${formattedContact}<span class="visually-hidden"> (buka chat WhatsApp Admin di tab baru)</span></span>
           </a></li>`
         : `<li class="home-footer-icon-static">
             <svg aria-hidden="true"><use href="#acc-i-phone"/></svg>

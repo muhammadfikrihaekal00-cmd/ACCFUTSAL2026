@@ -318,7 +318,9 @@ async function run() {
         footerLeft: Math.round(fRect.left),
         footerWidth: Math.round(fRect.width),
         saranWidth: Math.round(sRect.width),
-        logoWidth: Math.round(lRect.width)
+        logoWidth: Math.round(lRect.width),
+        footerContactHref: document.querySelector('#homeFooterContent .home-footer-contact-list a[href*="wa.me"]')?.getAttribute('href') || '',
+        footerContactTarget: document.querySelector('#homeFooterContent .home-footer-contact-list a[href*="wa.me"]')?.getAttribute('target') || ''
       };
     });
     assert.equal(layoutMetrics.saranInMain, true, 'Kotak Saran berada di dalam <main> sebagai box sendiri');
@@ -327,6 +329,8 @@ async function run() {
     assert.equal(layoutMetrics.footerWidth, layoutMetrics.vw, 'Footer penuh 100% lebar viewport tanpa space kiri/kanan');
     assert(layoutMetrics.saranWidth < layoutMetrics.footerWidth, 'Kotak Saran tampil sebagai box tersendiri lebih ramping dari footer full-bleed');
     assert(layoutMetrics.logoWidth >= 88, `Logo awal footer harus besar (${layoutMetrics.logoWidth}px)`);
+    assert(layoutMetrics.footerContactHref.startsWith('https://wa.me/6285933228817?text='), `Nomor Hubungi Kami di footer harus link wa.me bertemplate chat (got ${layoutMetrics.footerContactHref})`);
+    assert.equal(layoutMetrics.footerContactTarget, '_blank', 'Link WhatsApp footer terbuka di tab/aplikasi baru');
 
     // Verify Visual 3D Cylinder Podium sits directly below Statistik Penyelenggaraan & shows SMP winners + SD pending + Partial state
     const champsCheck = await page.evaluate(() => {
