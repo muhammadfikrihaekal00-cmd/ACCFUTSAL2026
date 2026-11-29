@@ -475,7 +475,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       if (e.key === "Enter" && e.target && e.target.tagName === "INPUT") {
         const inputType = (e.target.type || "").toLowerCase();
         if (inputType === "submit" || inputType === "button" || e.target.id === "adminPinInput") return;
-        const inEditor = e.target.closest("#teamEditorModal, #modalBatchUploadTeams, #matchEditorModal, #quickScoreModal, #sponsorEditorModal, #momentEditorModal, #youtubeLiveModal, #adminDashboardModal, #mediaHubModal");
+        const inEditor = e.target.closest("#teamEditorModal, #modalBatchUploadTeams, #matchEditorModal, #quickScoreModal, #sponsorEditorModal, #momentEditorModal, #youtubeLiveModal, #adminDashboardModal, #mediaHubModal, #footerEditorModal");
         if (inEditor) {
           e.preventDefault();
           e.stopPropagation();
@@ -3365,6 +3365,112 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       "Pengaturan turnamen"
     );
     document.getElementById("adminDashboardModal").classList.remove("active");
+  },
+
+  // EDITOR FOOTER BERANDA
+  openFooterEditorModal() {
+    if (!this.isAuthenticated) {
+      this.openLoginModal();
+      return;
+    }
+    const defaults = (window.app && typeof window.app.getDefaultFooterConfig === "function")
+      ? window.app.getDefaultFooterConfig()
+      : {};
+    const saved = (app.store && app.store.data && app.store.data.config && app.store.data.config.footer) || {};
+    const f = { ...defaults, ...saved };
+
+    const setVal = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.value = (val !== undefined && val !== null) ? val : "";
+    };
+    setVal("footerBrandTitleInput", f.brandTitle);
+    setVal("footerTaglineInput", f.tagline);
+    setVal("footerOrganizerInput", f.organizer);
+    setVal("footerScheduleInput", f.scheduleText);
+    setVal("footerVenueInput", f.venueText);
+    setVal("footerContactLabelInput", f.contactLabel);
+    setVal("footerContactInfoInput", f.contactInfo);
+    setVal("footerInstagramInput", f.socialInstagram);
+    setVal("footerExtraNoteInput", f.extraNote);
+    setVal("footerCopyrightInput", f.copyrightText);
+
+    document.getElementById("footerEditorModal")?.classList.add("active");
+  },
+
+  closeFooterEditorModal() {
+    document.getElementById("footerEditorModal")?.classList.remove("active");
+  },
+
+  async saveFooterConfig(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    if (!this.isAuthenticated) {
+      window.app?.showToast("🔒 Akses ditolak. Anda belum login sebagai panitia!");
+      return;
+    }
+    const getVal = (id) => (document.getElementById(id)?.value || "").trim();
+    const defaults = (window.app && typeof window.app.getDefaultFooterConfig === "function")
+      ? window.app.getDefaultFooterConfig()
+      : {};
+
+    const footerObj = {
+      brandTitle: getVal("footerBrandTitleInput") || defaults.brandTitle || "Al-Fayyadh Champions Cup 2026",
+      tagline: getVal("footerTaglineInput"),
+      organizer: getVal("footerOrganizerInput"),
+      scheduleText: getVal("footerScheduleInput"),
+      venueText: getVal("footerVenueInput"),
+      contactLabel: getVal("footerContactLabelInput"),
+      contactInfo: getVal("footerContactInfoInput"),
+      socialInstagram: getVal("footerInstagramInput"),
+      extraNote: getVal("footerExtraNoteInput"),
+      copyrightText: getVal("footerCopyrightInput") || defaults.copyrightText || "© 2026 ACC Al-Fayyadh Champions Cup"
+    };
+
+    if (!app.store.data.config) app.store.data.config = {};
+    app.store.data.config.footer = footerObj;
+    app.store.saveData();
+
+    let cloudSynced = false;
+    if (window.SupabaseService && typeof window.SupabaseService.syncFooterConfig === "function") {
+      cloudSynced = await window.SupabaseService.syncFooterConfig(footerObj);
+    }
+
+    if (window.app && typeof window.app.renderHomeFooter === "function") {
+      window.app.renderHomeFooter();
+    }
+    this.closeFooterEditorModal();
+    this._reportCloudSyncToast(
+      cloudSynced,
+      "☁️ Footer beranda berhasil disimpan ke Database Online!",
+      "Footer beranda"
+    );
+  },
+
+  async resetFooterConfig() {
+    if (!this.isAuthenticated) {
+      this.openLoginModal();
+      return;
+    }
+    if (!confirm("Kembalikan isi footer beranda ke teks bawaan?")) return;
+    const defaults = (window.app && typeof window.app.getDefaultFooterConfig === "function")
+      ? window.app.getDefaultFooterConfig()
+      : {};
+    if (!app.store.data.config) app.store.data.config = {};
+    app.store.data.config.footer = { ...defaults };
+    app.store.saveData();
+
+    let cloudSynced = false;
+    if (window.SupabaseService && typeof window.SupabaseService.syncFooterConfig === "function") {
+      cloudSynced = await window.SupabaseService.syncFooterConfig(app.store.data.config.footer);
+    }
+    if (window.app && typeof window.app.renderHomeFooter === "function") {
+      window.app.renderHomeFooter();
+    }
+    this.openFooterEditorModal();
+    this._reportCloudSyncToast(
+      cloudSynced,
+      "🔄 Footer beranda dikembalikan ke default & disinkronkan!",
+      "Reset footer beranda"
+    );
   },
 
   // BACKUP & RESTORE

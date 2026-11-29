@@ -442,7 +442,7 @@
 
         // Gunakan Promise.allSettled agar satu tabel lambat TIDAK membatalkan matches/config/teams!
         const results = await Promise.allSettled([
-          withTimeout(this.client.from('tournament_config').select('*').in('id', ['config_main', 'team_meta_registry', 'team_logos_registry', 'mvp_spotlight_registry']), 12000, 'config'),
+          withTimeout(this.client.from('tournament_config').select('*').in('id', ['config_main', 'team_meta_registry', 'team_logos_registry', 'mvp_spotlight_registry', 'home_footer_registry']), 12000, 'config'),
           withTimeout(this.client.from('teams').select(teamCols), 12000, 'teams'),
           withTimeout(this.client.from('matches').select('*'), 12000, 'matches'),
           withTimeout(this.client.from('moments').select('id, title, player, team, category, badge, media_url, caption, sort_order, created_at').order('sort_order', { ascending: true }).limit(30), 12000, 'moments'),
@@ -473,6 +473,7 @@
         let teamMeta = {};
         let mvpList = [];
         let momentsRegistryList = null;
+        let footerConfig = null;
 
         // Coba baca teamLogos dari cache localStorage dulu agar instan & hemat bandwidth
         try {
@@ -515,6 +516,15 @@
               momentsRegistryList = JSON.parse(momentsRegistryRow.rules_text) || null;
             } catch (_) { }
           }
+          const footerRow = configListRes.data.find(c => c.id === 'home_footer_registry');
+          if (footerRow && footerRow.rules_text) {
+            try {
+              const parsedFooter = JSON.parse(footerRow.rules_text);
+              if (parsedFooter && typeof parsedFooter === 'object' && !Array.isArray(parsedFooter)) {
+                footerConfig = parsedFooter;
+              }
+            } catch (_) { }
+          }
         }
 
         // Normalisasi daftar momen turnamen: utamakan tabel 'moments' online (Single Source of Truth)
@@ -550,6 +560,7 @@
 
         return {
           config: mainConfig,
+          footerConfig: footerConfig,
           teamLogos: teamLogos,
           teamMeta: teamMeta,
           mvps: mvpList,
@@ -772,6 +783,29 @@
         return true;
       } catch (err) {
         this._notifyWriteError(err, 'Simpan MVP');
+        return false;
+      }
+    }
+
+    // Push Home Footer Registry (Editable by Panitia & synced via tournament_config)
+    async syncFooterConfig(footerObj) {
+      if (!(await this._requireAdminSession('Simpan footer beranda'))) return false;
+      try {
+        const cleanFooter = (footerObj && typeof footerObj === 'object' && !Array.isArray(footerObj)) ? footerObj : {};
+        const payload = {
+          id: 'home_footer_registry',
+          tournament_name: 'Home Footer Registry',
+          rules_text: JSON.stringify(cleanFooter),
+          updated_at: new Date().toISOString()
+        };
+        const { error } = await this.client.from('tournament_config').upsert(payload);
+        if (error) {
+          this._notifyWriteError(error, 'Simpan footer beranda');
+          return false;
+        }
+        return true;
+      } catch (err) {
+        this._notifyWriteError(err, 'Simpan footer beranda');
         return false;
       }
     }
@@ -1162,6 +1196,14 @@
             const isRls = this._isAuthOrPermissionError(cfgErr);
             const msg = this._notifyWriteError(cfgErr, 'Sinkronisasi konfigurasi');
             return { ok: false, message: msg, isRls: isRls, table: 'tournament_config' };
+          }
+          if (data.config.footer && typeof data.config.footer === 'object') {
+            await this.client.from('tournament_config').upsert({
+              id: 'home_footer_registry',
+              tournament_name: 'Home Footer Registry',
+              rules_text: JSON.stringify(data.config.footer),
+              updated_at: new Date().toISOString()
+            });
           }
         }
 

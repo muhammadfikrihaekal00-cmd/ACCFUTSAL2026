@@ -2355,7 +2355,8 @@ var app = window.app = Object.assign(window.app || {}, {
             "#" + (data.teams ? data.teams.map(t => `${t.id}:${t.name}:${t.updated_at}:${(t.players || []).length}`).join("|") : "") +
             "#" + (data.teamMeta ? Object.keys(data.teamMeta).sort().map(k => `${k}:${data.teamMeta[k]?.category || ''}:${data.teamMeta[k]?.instansi || ''}`).join("|") : "") +
             "#" + (data.teamLogos ? Object.keys(data.teamLogos).sort().map(k => { const v = data.teamLogos[k] || ''; return `${k}:${v.length}:${v.slice(-32)}`; }).join("|") : "") +
-            "#" + (data.sponsors ? (Array.isArray(data.sponsors) ? data.sponsors.map(s => `${s.id}:${s.name}:${(s.logo_url || s.image || '').length}:${s.tier}`).join("|") : JSON.stringify(data.sponsors)) : "");
+            "#" + (data.sponsors ? (Array.isArray(data.sponsors) ? data.sponsors.map(s => `${s.id}:${s.name}:${(s.logo_url || s.image || '').length}:${s.tier}`).join("|") : JSON.stringify(data.sponsors)) : "") +
+            "#" + (data.footerConfig ? JSON.stringify(data.footerConfig) : "");
 
           if (isInitialLoad || signature !== lastDataSignature) {
             lastDataSignature = signature;
@@ -2549,6 +2550,9 @@ var app = window.app = Object.assign(window.app || {}, {
       }
       if (data.config.hero_banner_image || data.config.heroBannerImage) {
         cfg.heroBannerImage = data.config.hero_banner_image || data.config.heroBannerImage;
+      }
+      if (data.footerConfig && typeof data.footerConfig === 'object' && !Array.isArray(data.footerConfig)) {
+        cfg.footer = { ...this.getDefaultFooterConfig(), ...data.footerConfig };
       }
       this.store.data.config = cfg;
       try {
@@ -3196,6 +3200,20 @@ var app = window.app = Object.assign(window.app || {}, {
         } catch (_) { }
         return;
       }
+      if (payload.id === 'home_footer_registry' && payload.rules_text) {
+        try {
+          const parsedFooter = JSON.parse(payload.rules_text);
+          if (parsedFooter && typeof parsedFooter === 'object' && !Array.isArray(parsedFooter)) {
+            if (!this.store.data.config) this.store.data.config = {};
+            this.store.data.config.footer = { ...this.getDefaultFooterConfig(), ...parsedFooter };
+            this.store.saveData();
+            if (this.currentTab === "home") {
+              this.renderHomeFooter();
+            }
+          }
+        } catch (_) { }
+        return;
+      }
       if (!this.store.data.config) this.store.data.config = {};
       if (payload.youtube_live_url !== undefined) {
         this.store.data.config.youtubeLiveUrl = payload.youtube_live_url;
@@ -3379,9 +3397,13 @@ var app = window.app = Object.assign(window.app || {}, {
     const btnHeaderTambahLaga = document.getElementById("btnHeaderTambahLaga");
     if (btnHeaderTambahLaga) btnHeaderTambahLaga.style.display = isPanitia ? "inline-flex" : "none";
 
+    const btnEditFooter = document.getElementById("btnEditHomeFooter");
+    if (btnEditFooter) btnEditFooter.style.display = isPanitia ? "inline-flex" : "none";
+
     if (this.currentTab === "home") {
       this.renderMvpSection();
       this.renderMoments();
+      this.renderHomeFooter();
     }
     if (this.currentTab === "draw" && typeof this.renderDrawView === "function") {
       this.renderDrawView();
@@ -4806,12 +4828,99 @@ var app = window.app = Object.assign(window.app || {}, {
       `).join("");
     }
 
-    // 3. Render Moments, Sponsors & Hero Banner
+    // 3. Render Moments, Sponsors, Hero Banner & Editable Footer
     this.renderMoments();
     this.renderHeroBanner();
     this.renderSponsors();
+    this.renderHomeFooter();
     this.updateAdminVisibility();
     this.initScrollReveal();
+  },
+
+  getDefaultFooterConfig() {
+    const cfg = (this.store && this.store.data && this.store.data.config) || {};
+    return {
+      brandTitle: cfg.tournamentName || "Al-Fayyadh Champions Cup 2026",
+      tagline: cfg.subTitle || "Turnamen Futsal Antar-Sekolah & Pesantren se-Sulawesi Selatan • Maksimal dalam Perjuangan, Mulia dalam Persaudaraan.",
+      organizer: "Ma'had Tahfizhul Qur'an Al Fayyadh",
+      venueText: cfg.venue || "GOR Futsal Ma'had Al-Fayyadh, Maros",
+      scheduleText: cfg.dates || "22 – 29 November 2026",
+      contactLabel: "Sekretariat / Panitia ACC 2026",
+      contactInfo: cfg.contactCommittee || "0859-3322-8817 (Ust. Ahmadi)",
+      socialInstagram: "@accfutsal.official",
+      extraNote: "Portal Resmi Live Score, Klasemen Grup, Bagan & Regulasi.",
+      copyrightText: "© 2026 ACC Al-Fayyadh Champions Cup • Ma'had Tahfizhul Qur'an Al Fayyadh"
+    };
+  },
+
+  renderHomeFooter() {
+    const container = document.getElementById("homeFooterContent");
+    if (!container) return;
+
+    const defaults = this.getDefaultFooterConfig();
+    const saved = (this.store && this.store.data && this.store.data.config && this.store.data.config.footer) || {};
+    const f = { ...defaults, ...saved };
+    const isPanitia = this.isAdmin();
+
+    const contactRow = f.contactInfo
+      ? `<div class="home-footer-meta-item"><span>📞</span><span>${f.contactLabel ? `<strong>${_esc(f.contactLabel)}:</strong> ` : ""}${_esc(f.contactInfo)}</span></div>`
+      : "";
+    const igRow = f.socialInstagram
+      ? `<div class="home-footer-meta-item"><span>📸</span><span>Instagram: <strong>${_esc(f.socialInstagram)}</strong></span></div>`
+      : "";
+    const noteRow = f.extraNote
+      ? `<p class="home-footer-extra-note">${_esc(f.extraNote)}</p>`
+      : "";
+
+    container.innerHTML = `
+      <div class="home-footer-top-bar">
+        <div class="home-footer-brand-badge">
+          <img src="/assets/acc_logo.webp" alt="Logo ACC 2026" width="38" height="38" loading="lazy" decoding="async" class="home-footer-logo">
+          <div>
+            <div class="home-footer-kicker">OFFICIAL TOURNAMENT PORTAL</div>
+            <h3 class="home-footer-title">${_esc(f.brandTitle || defaults.brandTitle)}</h3>
+          </div>
+        </div>
+        <button type="button" id="btnEditHomeFooter" class="btn-edit-footer-admin"
+          onclick="admin.openFooterEditorModal()" style="display: ${isPanitia ? "inline-flex" : "none"};"
+          title="Edit isi footer beranda">
+          ✏️ Edit Footer
+        </button>
+      </div>
+
+      <div class="home-footer-grid">
+        <div class="home-footer-col">
+          <p class="home-footer-tagline">${_esc(f.tagline || defaults.tagline)}</p>
+          ${noteRow}
+          ${f.organizer ? `<div class="home-footer-meta-item"><span>🏛️</span><span>Penyelenggara: <strong>${_esc(f.organizer)}</strong></span></div>` : ""}
+        </div>
+
+        <div class="home-footer-col">
+          <div class="home-footer-col-title">Navigasi Cepat</div>
+          <div class="home-footer-links">
+            <button type="button" class="home-footer-link-btn" onclick="app.switchTab('matches')">📅 Jadwal &amp; Skor</button>
+            <button type="button" class="home-footer-link-btn" onclick="app.switchTab('standings')">📊 Klasemen</button>
+            <button type="button" class="home-footer-link-btn" onclick="app.switchTab('draw')">🎲 Draw Grup</button>
+            <button type="button" class="home-footer-link-btn" onclick="app.switchTab('bracket')">🏆 Bagan Gugur</button>
+            <button type="button" class="home-footer-link-btn" onclick="app.switchTab('teams')">🛡️ Daftar Tim</button>
+            <button type="button" class="home-footer-link-btn" onclick="app.switchTab('stats')">🥇 Top Skor</button>
+            <button type="button" class="home-footer-link-btn" onclick="app.switchTab('juknis')">📜 Regulasi</button>
+          </div>
+        </div>
+
+        <div class="home-footer-col">
+          <div class="home-footer-col-title">Informasi Turnamen</div>
+          ${f.venueText ? `<div class="home-footer-meta-item"><span>📍</span><span>${_esc(f.venueText)}</span></div>` : ""}
+          ${f.scheduleText ? `<div class="home-footer-meta-item"><span>🗓️</span><span>${_esc(f.scheduleText)}</span></div>` : ""}
+          ${contactRow}
+          ${igRow}
+        </div>
+      </div>
+
+      <div class="home-footer-bottom">
+        <span>${_esc(f.copyrightText || defaults.copyrightText)}</span>
+      </div>
+    `;
   },
 
   // RENDER ACC 2026 MVP SPOTLIGHT (HORIZONTAL SWIPABLE CAROUSEL)

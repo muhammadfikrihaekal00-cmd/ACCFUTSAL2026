@@ -12,7 +12,7 @@
 
   <!-- Preload Critical Stylesheets & Hero Emblem for Instant LCP -->
   <link rel="preload" as="style" href="/css/styles.css?v=20261128_v88">
-  <link rel="preload" as="style" href="/css/acc-midnight-theme.css?v=20261128_v90">
+  <link rel="preload" as="style" href="/css/acc-midnight-theme.css?v=20261129_v98">
   <link rel="preload" as="image" href="/assets/acc_logo.webp" type="image/webp" fetchpriority="high">
 
   <!-- Preconnect Candidates for Lightning LCP -->
@@ -248,7 +248,7 @@
       if (window._adminModulePromise) return window._adminModulePromise;
       window._adminModulePromise = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/js/admin.js?v=20261129_v97";
+        s.src = "/js/admin.js?v=20261129_v98";
         s.async = false;
         s.onload = function () {
           window._adminModuleLoaded = true;
@@ -321,6 +321,7 @@
       openHeroBannerModal: function () { return _callRealAdmin("openHeroBannerModal", arguments); },
       openMomentEditorModal: function () { return _callRealAdmin("openMomentEditorModal", arguments); },
       openSponsorEditorModal: function () { return _callRealAdmin("openSponsorEditorModal", arguments); },
+      openFooterEditorModal: function () { return _callRealAdmin("openFooterEditorModal", arguments); },
       openManageMvpModal: function () { return _callRealAdmin("openManageMvpModal", arguments); },
       openAddNewMatchModal: function () { return _callRealAdmin("openAddNewMatchModal", arguments); },
       loginWithSupabase: function () { return _callRealAdmin("loginWithSupabase", arguments); }
@@ -363,7 +364,7 @@
 
   <!-- Core Stylesheets (Loaded Synchronously for 100% Smooth, Glitch-Free Rendering) -->
   <link rel="stylesheet" href="/css/styles.css?v=20261128_v88">
-  <link rel="stylesheet" href="/css/acc-midnight-theme.css?v=20261128_v90">
+  <link rel="stylesheet" href="/css/acc-midnight-theme.css?v=20261129_v98">
 </head>
 
 <body class="snap-scroll-active">
@@ -710,6 +711,13 @@
         <div id="sponsorsPrimaryGrid" style="display: none;"></div>
         <div id="sponsorsSecondaryGrid" style="display: none;"></div>
       </div>
+
+      <!-- HOME FOOTER (DAPAT DIEDIT PANITIA) -->
+      <footer id="homeFooterSection" class="home-footer-section">
+        <div id="homeFooterContent" class="home-footer-card">
+          <!-- Rendered dynamically by app.renderHomeFooter() -->
+        </div>
+      </footer>
 
     </section>
 
@@ -2157,6 +2165,10 @@
             <button type="button" class="btn btn-outline btn-sm" onclick="admin.openSponsorEditorModal()">
               🤝 Kelola Sponsor
             </button>
+            <button type="button" class="btn btn-outline btn-sm"
+              onclick="document.getElementById('adminDashboardModal').classList.remove('active'); admin.openFooterEditorModal();">
+              📝 Edit Footer Beranda
+            </button>
             <button type="button" id="btnMigrateBase64Storage" class="btn btn-outline btn-sm"
               onclick="admin.migrateBase64ImagesToStorage()"
               style="border-color: #0ea5e9; color: #0ea5e9; font-weight: 700;">
@@ -3408,6 +3420,87 @@
     </div>
   </div>
 
+  <!-- MODAL EDITOR FOOTER BERANDA (PANITIA) -->
+  <div id="footerEditorModal" class="modal-overlay">
+    <div class="modal-box" style="max-width: 580px;">
+      <div class="modal-header">
+        <h3 class="modal-title">📝 Edit Footer Halaman Beranda</h3>
+        <button type="button" class="modal-close" onclick="admin.closeFooterEditorModal()">&times;</button>
+      </div>
+      <form id="footerEditorForm" onsubmit="admin.saveFooterConfig(event)">
+        <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px;">
+          <div class="form-group">
+            <label for="footerBrandTitleInput" class="form-label">Judul Utama / Nama Turnamen *</label>
+            <input type="text" id="footerBrandTitleInput" class="form-input" required maxlength="120"
+              placeholder="Al-Fayyadh Champions Cup 2026">
+          </div>
+          <div class="form-group">
+            <label for="footerTaglineInput" class="form-label">Slogan / Deskripsi Singkat</label>
+            <textarea id="footerTaglineInput" class="form-textarea" rows="2" maxlength="300"
+              placeholder="Turnamen Futsal Antar-Sekolah &amp; Pesantren se-Sulawesi Selatan..."></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="footerOrganizerInput" class="form-label">Penyelenggara</label>
+              <input type="text" id="footerOrganizerInput" class="form-input" maxlength="120"
+                placeholder="Ma'had Tahfizhul Qur'an Al Fayyadh">
+            </div>
+            <div class="form-group">
+              <label for="footerScheduleInput" class="form-label">Tanggal Pelaksanaan</label>
+              <input type="text" id="footerScheduleInput" class="form-input" maxlength="100"
+                placeholder="22 – 29 November 2026">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="footerVenueInput" class="form-label">Lokasi / Venue</label>
+            <input type="text" id="footerVenueInput" class="form-input" maxlength="160"
+              placeholder="GOR Futsal Ma'had Al-Fayyadh, Maros">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="footerContactLabelInput" class="form-label">Label Kontak</label>
+              <input type="text" id="footerContactLabelInput" class="form-input" maxlength="80"
+                placeholder="Sekretariat / Panitia ACC 2026">
+            </div>
+            <div class="form-group">
+              <label for="footerContactInfoInput" class="form-label">Nomor / Info Kontak</label>
+              <input type="text" id="footerContactInfoInput" class="form-input" maxlength="120"
+                placeholder="0859-3322-8817 (Ust. Ahmadi)">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="footerInstagramInput" class="form-label">Media Sosial (opsional)</label>
+              <input type="text" id="footerInstagramInput" class="form-input" maxlength="100"
+                placeholder="@accfutsal.official">
+            </div>
+            <div class="form-group">
+              <label for="footerExtraNoteInput" class="form-label">Catatan Tambahan (opsional)</label>
+              <input type="text" id="footerExtraNoteInput" class="form-input" maxlength="180"
+                placeholder="Portal Resmi Live Score, Klasemen &amp; Bagan">
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="footerCopyrightInput" class="form-label">Teks Copyright Bawah *</label>
+            <input type="text" id="footerCopyrightInput" class="form-input" required maxlength="180"
+              placeholder="© 2026 ACC Al-Fayyadh Champions Cup • Ma'had Tahfizhul Qur'an Al Fayyadh">
+          </div>
+        </div>
+        <div class="modal-footer" style="justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="admin.resetFooterConfig()"
+            style="color: #f59e0b; border-color: rgba(245, 158, 11, 0.4);">
+            🔄 Reset Default
+          </button>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="btn btn-outline btn-modal-close"
+              onclick="admin.closeFooterEditorModal()">Batal</button>
+            <button type="submit" class="btn btn-primary">💾 Simpan Footer</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="appToast" class="toast"></div>
 
@@ -3415,10 +3508,10 @@
   <script defer src="/vendor/supabase-js-2.119.2.min.js"
     integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u"
     crossorigin="anonymous"></script>
-  <script defer src="/js/security.js?v=20261129_v97"></script>
-  <script defer src="/js/supabase-client.js?v=20261129_v97"></script>
-  <script defer src="/js/data.js?v=20261129_v97"></script>
-  <script defer src="/js/app.js?v=20261129_v97"></script>
+  <script defer src="/js/security.js?v=20261129_v98"></script>
+  <script defer src="/js/supabase-client.js?v=20261129_v98"></script>
+  <script defer src="/js/data.js?v=20261129_v98"></script>
+  <script defer src="/js/app.js?v=20261129_v98"></script>
 
   <!-- Auto-Cleaner for PWA Caches & Stale Registrations -->
   <script>
