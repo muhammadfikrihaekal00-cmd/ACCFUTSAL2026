@@ -11,12 +11,12 @@ const _esc = (v) => (window.Security && typeof window.Security.sanitize === 'fun
 const _safeImg = (url, fb = '/assets/acc_logo.webp') => (window.Security && typeof window.Security.safeImageUrl === 'function')
   ? window.Security.safeImageUrl(url, fb)
   : (function (u) {
-      u = String(u || '').trim();
-      if (/^https:\/\//i.test(u)) return u;
-      if (/^\/?assets\/[a-z0-9_./-]+$/i.test(u) && !u.includes('..')) return u;
-      if (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(u)) return u;
-      return fb;
-    })(url);
+    u = String(u || '').trim();
+    if (/^https:\/\//i.test(u)) return u;
+    if (/^\/?assets\/[a-z0-9_./-]+$/i.test(u) && !u.includes('..')) return u;
+    if (/^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(u)) return u;
+    return fb;
+  })(url);
 const _safeCol = (c, fb = '#0284c7') => /^#[0-9a-f]{3,8}$/i.test(String(c || '').trim()) ? String(c).trim() : fb;
 const _logoCorsAttr = (u) => /^(\/|assets\/|https:\/\/[a-z0-9-]+\.supabase\.co\/)/i.test(String(u || '').trim()) ? ' crossorigin="anonymous"' : '';
 
@@ -6573,7 +6573,7 @@ var app = window.app = Object.assign(window.app || {}, {
                 <div class="bracket-champion-podium-card">
                   <div class="champ-banner-tag">
                     <span>🏆</span>
-                    <span>BAGAN KHUSUS JUARA 1</span>
+                    <span>Champions of the Tournament</span>
                     <span>🏆</span>
                   </div>
                   <div class="champ-content-row">
@@ -6584,7 +6584,7 @@ var app = window.app = Object.assign(window.app || {}, {
                     <div class="champ-info-text">
                       <div class="champ-podium-label">JUARA 1 (CHAMPION) • ${isSMP ? 'SMP' : 'SD'}</div>
                       <div class="champ-school-title" title="${_esc(champTeam.name)}">${_esc(champTeam.name)}</div>
-                      <div class="champ-school-sub">📍 ${_esc(champTeam.city || 'Maros')} • Kampiun & Pemegang Trofi ACC 2026</div>
+                      <div class="champ-school-sub">📍 ${_esc(champTeam.city || 'Maros')} • Pemegang Trofi ACC 2026</div>
                     </div>
                   </div>
                   ${runnerUpTeam || thirdTeam ? `
