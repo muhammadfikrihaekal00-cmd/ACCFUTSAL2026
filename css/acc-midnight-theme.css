@@ -1078,7 +1078,7 @@ html.snap-scroll-active .home-slide-nav {
 }
 
 .hc-logo {
-  width: clamp(2.75rem, 46cqw, 6rem);
+  width: clamp(3rem, 50cqw, 6.25rem);
   height: auto;
   aspect-ratio: 1;
   border-radius: 50%;
@@ -1091,7 +1091,6 @@ html.snap-scroll-active .home-slide-nav {
 }
 
 .hc-step.is-1 .hc-logo {
-  width: clamp(3.25rem, 58cqw, 7.5rem);
   border-color: #f2b705;
 }
 
