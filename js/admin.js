@@ -474,7 +474,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     document.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && e.target && e.target.tagName === "INPUT") {
         const inputType = (e.target.type || "").toLowerCase();
-        if (inputType === "submit" || inputType === "button" || e.target.id === "adminPinInput") return;
+        if (inputType === "submit" || inputType === "button") return;
         const inEditor = e.target.closest("#teamEditorModal, #modalBatchUploadTeams, #matchEditorModal, #quickScoreModal, #sponsorEditorModal, #momentEditorModal, #youtubeLiveModal, #adminDashboardModal, #mediaHubModal, #footerEditorModal");
         if (inEditor) {
           e.preventDefault();
@@ -2964,17 +2964,6 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     }
     setVal("settingAnnouncement", cleanAnn);
 
-    // MVP fields
-    const mvp = (app.store.data.homeData && app.store.data.homeData.mvp) || {};
-    if (mvp) {
-      if (document.getElementById("settingMvpName")) document.getElementById("settingMvpName").value = mvp.name || "";
-      if (document.getElementById("settingMvpNumber")) document.getElementById("settingMvpNumber").value = mvp.number || "";
-      if (document.getElementById("settingMvpTeam")) document.getElementById("settingMvpTeam").value = mvp.team || "";
-      if (document.getElementById("settingMvpPos")) document.getElementById("settingMvpPos").value = mvp.position || "";
-      if (document.getElementById("settingMvpGoals")) document.getElementById("settingMvpGoals").value = mvp.goals || 0;
-      if (document.getElementById("settingMvpQuote")) document.getElementById("settingMvpQuote").value = mvp.quote || "";
-    }
-
     // Supabase fields
     try {
       const defaultUrl = "https://qxanfoqijpznszezwzef.supabase.co";
@@ -3335,22 +3324,6 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
     // Update legacy single-MVP fields only when those inputs exist in DOM (avoid wiping multi-MVP spotlight)
     if (!app.store.data.homeData) app.store.data.homeData = { mvp: null, news: [], moments: [], sponsors: { platinum: [], gold: [], media: [] } };
-    const mvpNameEl = document.getElementById("settingMvpName");
-    if (mvpNameEl) {
-      const mvpNameVal = (mvpNameEl.value || "").trim();
-      if (mvpNameVal) {
-        if (!app.store.data.homeData.mvp) app.store.data.homeData.mvp = {};
-        const mvp = app.store.data.homeData.mvp;
-        mvp.name = mvpNameVal;
-        if (document.getElementById("settingMvpNumber")) mvp.number = parseInt(document.getElementById("settingMvpNumber").value, 10) || 10;
-        if (document.getElementById("settingMvpTeam")) mvp.team = document.getElementById("settingMvpTeam").value.trim();
-        if (document.getElementById("settingMvpPos")) mvp.position = document.getElementById("settingMvpPos").value.trim();
-        if (document.getElementById("settingMvpGoals")) mvp.goals = parseInt(document.getElementById("settingMvpGoals").value, 10) || 0;
-        if (document.getElementById("settingMvpQuote")) mvp.quote = document.getElementById("settingMvpQuote").value.trim();
-      } else {
-        app.store.data.homeData.mvp = null;
-      }
-    }
 
     app.store.saveData();
     let cloudSynced = false;
@@ -4149,7 +4122,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       this.pendingTeamEditorId = teamId || "";
       this.openLoginModal();
       if (window.app && typeof app.showToast === 'function') {
-        app.showToast("🔒 Silakan masukkan PIN Panitia untuk mengedit tim!");
+        app.showToast("🔒 Silakan login akun Panitia terlebih dahulu untuk mengedit tim!");
       }
       return;
     }
@@ -4166,7 +4139,6 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     const coachInput = document.getElementById("editTeamCoach");
     const managerInput = document.getElementById("editTeamManager");
     const medicInput = document.getElementById("editTeamMedic");
-    const phoneInput = document.getElementById("editTeamPhone");
     const jHomeInput = document.getElementById("editTeamJerseyHome");
     const jAwayInput = document.getElementById("editTeamJerseyAway");
     const btnDelete = document.getElementById("btnDeleteTeam");
@@ -4204,7 +4176,6 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       if (coachInput) coachInput.value = off.coach || team.official_coach || team.coach || "";
       if (managerInput) managerInput.value = off.manager || team.official_manager || team.manager || "";
       if (medicInput) medicInput.value = off.medic || team.official_medic || team.medic || "";
-      if (phoneInput) phoneInput.value = "";
       if (jHomeInput) jHomeInput.value = off.jerseyHome || team.official_jersey_home || team.jerseyHome || "";
       if (jAwayInput) jAwayInput.value = off.jerseyAway || team.official_jersey_away || team.jerseyAway || "";
 
@@ -4273,7 +4244,6 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       if (coachInput) coachInput.value = "";
       if (managerInput) managerInput.value = "";
       if (medicInput) medicInput.value = "";
-      if (phoneInput) phoneInput.value = "";
       if (jHomeInput) jHomeInput.value = "Hijau - Putih";
       if (jAwayInput) jAwayInput.value = "Hitam - Emas";
 
@@ -4852,10 +4822,6 @@ var admin = window.admin = Object.assign(window.admin || {}, {
               }
               if (oldTeam.official.manager) {
                 curTeam.official.manager = oldTeam.official.manager;
-                teamModified = true;
-              }
-              if (oldTeam.official.phone && !curTeam.official.phone) {
-                curTeam.official.phone = oldTeam.official.phone;
                 teamModified = true;
               }
               if (oldTeam.official.jerseyHome && !curTeam.official.jerseyHome) {
@@ -7760,7 +7726,6 @@ var admin = window.admin = Object.assign(window.admin || {}, {
         manager: (document.getElementById("editTeamManager")?.value || ""),
         managerPhoto: document.getElementById("editTeamManagerPhoto")?.value || "",
         medic: (document.getElementById("editTeamMedic")?.value || ""),
-        phone: (document.getElementById("editTeamPhone")?.value || ""),
         jerseyHome: (document.getElementById("editTeamJerseyHome")?.value || ""),
         jerseyAway: (document.getElementById("editTeamJerseyAway")?.value || ""),
         players
@@ -7942,7 +7907,6 @@ var admin = window.admin = Object.assign(window.admin || {}, {
         setVal("editTeamManager", draft.manager);
         setVal("editTeamManagerPhoto", draft.managerPhoto);
         setVal("editTeamMedic", draft.medic);
-        setVal("editTeamPhone", draft.phone);
         setVal("editTeamJerseyHome", draft.jerseyHome);
         setVal("editTeamJerseyAway", draft.jerseyAway);
 

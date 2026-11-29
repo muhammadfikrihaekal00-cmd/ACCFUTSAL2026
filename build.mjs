@@ -30,7 +30,12 @@ function copyDirRecursive(srcDir, destDir) {
     if (entry.isDirectory()) {
       copyDirRecursive(srcPath, destPath);
     } else if (entry.isFile()) {
-      fs.copyFileSync(srcPath, destPath);
+      if (srcDir.endsWith(path.sep + 'vendor') && entry.name.endsWith('.js')) {
+        const lf = fs.readFileSync(srcPath, 'utf8').replace(/\r\n/g, '\n');
+        fs.writeFileSync(destPath, lf, 'utf8');
+      } else {
+        fs.copyFileSync(srcPath, destPath);
+      }
     }
   }
 }

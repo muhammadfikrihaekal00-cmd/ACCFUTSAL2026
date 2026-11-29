@@ -248,7 +248,7 @@
       if (window._adminModulePromise) return window._adminModulePromise;
       window._adminModulePromise = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/js/admin.js?v=20261129_v100";
+        s.src = "/js/admin.js?v=20261129_v105";
         s.async = false;
         s.onload = function () {
           window._adminModuleLoaded = true;
@@ -2548,7 +2548,6 @@
             <div class="form-group" style="grid-column: span 2;">
               <label for="editTeamMedic" class="form-label">Petugas Medis Tim</label>
               <input type="text" id="editTeamMedic" class="form-input" placeholder="contoh: Rian Hidayat">
-              <input type="hidden" id="editTeamPhone" value="">
             </div>
           </div>
           <div class="form-row">

@@ -1,0 +1,396 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { chromium } from 'playwright-core';
+
+const ROOT = process.cwd();
+const DIST = path.join(ROOT, 'dist');
+
+function findBrowserExecutable() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    process.env.EDGE_PATH,
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser'
+  ].filter(Boolean);
+
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  throw new Error('Tidak ditemukan browser Chrome/Edge untuk menjalankan smoke test Playwright.');
+}
+
+function createDistServer() {
+  const mime = {
+    '.html': 'text/html; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.js': 'application/javascript; charset=utf-8',
+    '.json': 'application/json; charset=utf-8',
+    '.webp': 'image/webp',
+    '.png': 'image/png',
+    '.jpg': 'image/jpeg',
+    '.svg': 'image/svg+xml'
+  };
+
+  return http.createServer((req, res) => {
+    const reqPath = decodeURIComponent((req.url || '/').split('?')[0]);
+    const rel = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
+    let full = path.resolve(DIST, rel);
+    if (!full.startsWith(DIST) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+      // Clean SPA routes fallback to index.html, while blocking sensitive non-dist paths
+      const isSensitive = /\.(sql|md|ps1|env)$/i.test(reqPath) || reqPath.startsWith('/supabase');
+      if (!isSensitive && !path.extname(reqPath)) {
+        full = path.join(DIST, 'index.html');
+      } else {
+        res.statusCode = 404;
+        res.end('Not found');
+        return;
+      }
+    }
+    res.setHeader('Content-Type', mime[path.extname(full)] || 'application/octet-stream');
+    fs.createReadStream(full).pipe(res);
+  });
+}
+
+function buildSeedFixtures() {
+  const makeTeam = (id, name, shortName, category, group) => ({
+    id,
+    name,
+    short_name: shortName,
+    group_name: group,
+    badge_color: '#10b981',
+    city: 'Maros',
+    official_coach: 'Pelatih Test',
+    official_manager: 'Manajer Test',
+    official_medic: '',
+    official_jersey_home: 'Hijau',
+    official_jersey_away: 'Putih',
+    players: []
+  });
+
+  const teams = [
+    // SMP Group A & B (for standings math + QF1 knockout progression)
+    makeTeam('SMP_A1', 'SMPN 1 Maros', 'SMP1', 'SMP', 'A'),
+    makeTeam('SMP_A2', 'MTs Al-Fayyadh', 'MTF', 'SMP', 'A'),
+    makeTeam('SMP_A3', 'SMPIT Darul', 'SMPIT', 'SMP', 'A'),
+    makeTeam('SMP_B1', 'SMPN 2 Turikale', 'SMP2', 'SMP', 'B'),
+    makeTeam('SMP_B2', 'MTs Negeri 1', 'MTSN1', 'SMP', 'B'),
+    // SD teams (strict category isolation check)
+    makeTeam('SD_A1', 'SDIT Qurrata', 'SDITQ', 'SD', 'A'),
+    makeTeam('SD_A2', 'SDN 10 Maros', 'SDN10', 'SD', 'A')
+  ];
+
+  const teamMeta = {};
+  for (const t of teams) {
+    const cat = t.id.startsWith('SD_') ? 'SD' : 'SMP';
+    teamMeta[t.id] = { category: cat, instansi: t.name };
+  }
+
+  const matches = [
+    // SMP Group A: SMP_A1 beats SMP_A2 (3-1), SMP_A2 draws SMP_A3 (2-2) => SMP_A1 = 3 pts GD +2, SMP_A2 = 1 pt GD -2, SMP_A3 = 1 pt GD 0
+    // Wait: make SMP_A1 win 2 matches & SMP_A2 win 1 so rank 1=SMP_A1 (6 pts), rank 2=SMP_A2 (3 pts)
+    {
+      id: 'GA_1_SMP', category: 'SMP', stage: 'group', group_name: 'A',
+      round_name: 'Penyisihan Grup A', home_team_id: 'SMP_A1', away_team_id: 'SMP_A2',
+      home_score: 3, away_score: 1, status: 'finished', match_date: '22 Nov 2026', match_time: '08:00'
+    },
+    {
+      id: 'GA_2_SMP', category: 'SMP', stage: 'group', group_name: 'A',
+      round_name: 'Penyisihan Grup A', home_team_id: 'SMP_A1', away_team_id: 'SMP_A3',
+      home_score: 2, away_score: 2, status: 'finished', match_date: '23 Nov 2026', match_time: '08:00'
+    },
+    {
+      id: 'GA_3_SMP', category: 'SMP', stage: 'group', group_name: 'A',
+      round_name: 'Penyisihan Grup A', home_team_id: 'SMP_A2', away_team_id: 'SMP_A3',
+      home_score: 4, away_score: 1, status: 'finished', match_date: '24 Nov 2026', match_time: '08:00'
+    },
+    // SMP Group B: SMP_B1 beats SMP_B2 (2-0) -> Runner-up Group B is SMP_B2
+    {
+      id: 'GB_1_SMP', category: 'SMP', stage: 'group', group_name: 'B',
+      round_name: 'Penyisihan Grup B', home_team_id: 'SMP_B1', away_team_id: 'SMP_B2',
+      home_score: 2, away_score: 0, status: 'finished', match_date: '22 Nov 2026', match_time: '09:00'
+    },
+    // QF1_SMP finished with Penalty Shootout: SMP_A1 2 (4) vs SMP_B2 2 (3) -> SMP_A1 advances to SF1_SMP
+    {
+      id: 'QF1_SMP', category: 'SMP', stage: 'knockout', knockout_key: 'qf1',
+      round_name: 'Perempat Final 1', home_team_id: 'SMP_A1', away_team_id: 'SMP_B2',
+      home_placeholder: 'Juara Grup A', away_placeholder: 'Runner-up Grup B',
+      home_score: 2, away_score: 2, penalty_home_score: 4, penalty_away_score: 3,
+      penalty_winner: 'SMP_A1', status: 'finished', match_date: '27 Nov 2026', match_time: '08:00 - 08:45 WITA'
+    },
+    // SF1_SMP pending winner of QF1
+    {
+      id: 'SF1_SMP', category: 'SMP', stage: 'knockout', knockout_key: 'sf1',
+      round_name: 'Semifinal 1', home_team_id: '', away_team_id: '',
+      home_placeholder: 'Pemenang QF 1', away_placeholder: 'Pemenang QF 3',
+      home_score: null, away_score: null, status: 'upcoming', match_date: '28 Nov 2026', match_time: '14:00 - 14:50 WITA'
+    },
+    // SD Group A: SD_A1 beats SD_A2 (5-0)
+    {
+      id: 'GA_1_SD', category: 'SD', stage: 'group', group_name: 'A',
+      round_name: 'Penyisihan Grup A', home_team_id: 'SD_A1', away_team_id: 'SD_A2',
+      home_score: 5, away_score: 0, status: 'finished', match_date: '22 Nov 2026', match_time: '10:00'
+    }
+  ];
+
+  const tournamentConfig = [
+    {
+      id: 'config_main',
+      tournament_name: 'Al-Fayyadh Champions Cup 2026',
+      sub_title: 'Turnamen Futsal Antar-Sekolah & Pesantren',
+      venue: "GOR Ma'had Al-Fayyadh, Maros",
+      dates: '22 - 29 November 2026',
+      running_announcement: 'Selamat Datang di ACC 2026'
+    },
+    {
+      id: 'team_meta_registry',
+      rules_text: JSON.stringify(teamMeta)
+    }
+  ];
+
+  return { teams, matches, tournamentConfig };
+}
+
+async function run() {
+  console.log('1) Building dist/ via npm run build...');
+  execFileSync(process.execPath, ['build.mjs'], { stdio: 'inherit' });
+
+  const exePath = findBrowserExecutable();
+  console.log('2) Launching headless browser:', exePath);
+
+  const server = createDistServer();
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+
+  const browser = await chromium.launch({
+    executablePath: exePath,
+    headless: true,
+    args: ['--no-sandbox', '--disable-gpu']
+  });
+
+  const requestedUrls = [];
+  const upsertedConfigPayloads = [];
+  const pageErrors = [];
+  const fixtures = buildSeedFixtures();
+
+  try {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+
+    page.on('pageerror', err => pageErrors.push(err.message));
+    page.on('request', req => requestedUrls.push(req.url()));
+
+    // Stub Google Fonts cleanly so offline/sandboxed smoke runs stay instantaneous
+    await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+    await page.route('https://fonts.gstatic.com/**', route => route.fulfill({ status: 204, body: '' }));
+
+    // Intercept all Supabase calls (0 live network/DB side effects)
+    await page.route('https://*.supabase.co/**', async route => {
+      const req = route.request();
+      const url = new URL(req.url());
+      const method = req.method();
+
+      if (url.pathname.startsWith('/auth/v1/token')) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            access_token: 'mock-jwt-smoke-token',
+            token_type: 'bearer',
+            expires_in: 3600,
+            refresh_token: 'mock-refresh-token',
+            user: { id: 'smoke-admin-1', aud: 'authenticated', role: 'authenticated', email: 'panitia@acc.test' }
+          })
+        });
+      }
+      if (url.pathname.startsWith('/auth/v1/user')) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: 'smoke-admin-1', aud: 'authenticated', role: 'authenticated', email: 'panitia@acc.test' })
+        });
+      }
+      if (url.pathname === '/rest/v1/rpc/is_admin') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: 'true' });
+      }
+      if (url.pathname === '/rest/v1/teams') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixtures.teams) });
+      }
+      if (url.pathname === '/rest/v1/matches') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixtures.matches) });
+      }
+      if (url.pathname === '/rest/v1/tournament_config') {
+        if (method === 'POST' || method === 'PATCH') {
+          const body = req.postDataJSON();
+          upsertedConfigPayloads.push(body);
+          return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(Array.isArray(body) ? body : [body]) });
+        }
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixtures.tournamentConfig) });
+      }
+      if (url.pathname === '/rest/v1/moments' || url.pathname === '/rest/v1/sponsors') {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    await page.goto(baseUrl + '/', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => Boolean(window.app && window.app.store && window.app.store.data));
+    // Wait briefly for initial remote sync to apply seeded fixtures
+    await page.waitForFunction(() => (window.app.store.data.teams || []).some(t => t.id === 'SMP_A1'), { timeout: 6000 });
+
+    // TEST 1: admin.js MUST NOT be loaded for ordinary visitors on initial load
+    const adminLoadedInitially = requestedUrls.some(u => u.includes('/js/admin.js'));
+    assert.equal(adminLoadedInitially, false, 'admin.js tidak boleh dimuat saat halaman awal dibuka pengunjung biasa');
+    console.log('✓ Lazy-load check: admin.js skipped for guest initial visit');
+
+    // TEST 2: Footer full-bleed layout, Kotak Saran separate box, & Suggestion Promo notif jump
+    const layoutMetrics = await page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const footer = document.getElementById('homeFooterSection');
+      const saran = document.getElementById('homeSaranSection');
+      const logo = document.querySelector('#homeFooterContent .home-footer-logo');
+      const fRect = footer.getBoundingClientRect();
+      const sRect = saran.getBoundingClientRect();
+      const lRect = logo.getBoundingClientRect();
+      return {
+        vw,
+        footerInMain: Boolean(footer.closest('main')),
+        saranInMain: Boolean(saran.closest('main')),
+        footerLeft: Math.round(fRect.left),
+        footerWidth: Math.round(fRect.width),
+        saranWidth: Math.round(sRect.width),
+        logoWidth: Math.round(lRect.width)
+      };
+    });
+    assert.equal(layoutMetrics.saranInMain, true, 'Kotak Saran berada di dalam <main> sebagai box sendiri');
+    assert.equal(layoutMetrics.footerInMain, false, 'Footer berada di luar <main>');
+    assert.equal(layoutMetrics.footerLeft, 0, 'Footer mulai tepat di tepi kiri viewport');
+    assert.equal(layoutMetrics.footerWidth, layoutMetrics.vw, 'Footer penuh 100% lebar viewport tanpa space kiri/kanan');
+    assert(layoutMetrics.saranWidth < layoutMetrics.footerWidth, 'Kotak Saran tampil sebagai box tersendiri lebih ramping dari footer full-bleed');
+    assert(layoutMetrics.logoWidth >= 88, `Logo awal footer harus besar (${layoutMetrics.logoWidth}px)`);
+    console.log('✓ Layout check: Kotak Saran separate box + full-bleed footer + big logo verified');
+
+    // Verify Suggestion Promo Notification appears and clicking it scrolls directly to #homeSaranSection
+    await page.waitForSelector('#saranPromoNotif.is-visible', { timeout: 4000 });
+    await page.click('#saranPromoJumpBtn');
+    await page.waitForFunction(() => document.getElementById('saranPromoNotif').hidden === true || !document.getElementById('saranPromoNotif').classList.contains('is-visible'));
+    console.log('✓ Saran notification offer & jump-to-form verified');
+
+    // TEST 3: Perhitungan Klasemen (SMP Group A)
+    await page.click('.nav-tabs button[data-tab="standings"]');
+    await page.waitForSelector('#standingsGrid');
+    const smpStandings = await page.evaluate(() => {
+      const rows = window.app.calculateStandingsForGroup('A', 'SMP');
+      return rows.map(r => ({ id: r.teamId, name: r.teamName, mp: r.played, w: r.won, d: r.drawn, l: r.lost, gf: r.gf, ga: r.ga, gd: r.gd, pts: r.points }));
+    });
+    assert.equal(smpStandings[0].id, 'SMP_A1', 'SMP_A1 peringkat 1 Grup A (4 pts: 1M 1S, GD +2)');
+    assert.equal(smpStandings[0].pts, 4);
+    assert.equal(smpStandings[0].gd, 2);
+    assert.equal(smpStandings[1].id, 'SMP_A2', 'SMP_A2 peringkat 2 Grup A (3 pts: 1M 1K, GD +1)');
+    assert.equal(smpStandings[1].pts, 3);
+    assert.equal(smpStandings[1].gd, 1);
+    assert.equal(smpStandings[2].id, 'SMP_A3', 'SMP_A3 peringkat 3 Grup A (1 pt: 1S 1K, GD -3)');
+    assert.equal(smpStandings[2].pts, 1);
+    assert.equal(smpStandings[2].gd, -3);
+    console.log('✓ Standings calculation check passed (SMP Group A points & GD exact)');
+
+    // TEST 4: Progres Bagan Knockout & Skor Penalti (SMP)
+    await page.click('.nav-tabs button[data-tab="bracket"]');
+    await page.waitForSelector('#bracketTree .bracket-match-card');
+    const bracketCheck = await page.evaluate(() => {
+      const tree = document.getElementById('bracketTree');
+      const html = tree.innerHTML;
+      const qfCard = tree.querySelector('[data-match-id="QF1_SMP"]');
+      const sfCard = tree.querySelector('[data-match-id="SF1_SMP"]');
+      const smallEls = qfCard ? qfCard.querySelectorAll('.bracket-score-val small').length : 0;
+      return {
+        hasEscapedSmall: html.includes('&lt;small'),
+        qfText: qfCard ? qfCard.textContent : '',
+        smallEls,
+        sfText: sfCard ? sfCard.textContent : ''
+      };
+    });
+    assert.equal(bracketCheck.hasEscapedSmall, false, 'Tidak boleh ada kode &lt;small tampil mentah di bagan');
+    assert.equal(bracketCheck.smallEls, 2, 'Skor penalti home & away terender sebagai elemen <small> HTML asli');
+    assert(bracketCheck.qfText.includes('FT (Pen. 4-3)'), 'Chip status FT (Pen. 4-3) tampil');
+    assert(bracketCheck.sfText.includes('SMPN 1 Maros'), 'Pemenang adu penalti QF1 (SMPN 1 Maros) otomatis maju ke Semifinal 1');
+    console.log('✓ Knockout bracket penalty rendering & winner advancement check passed');
+
+    // TEST 5: Filter Kategori SMP vs SD
+    await page.evaluate(() => window.app.setCategory('SD'));
+    const sdCheck = await page.evaluate(() => {
+      const sdStandings = window.app.calculateStandingsForGroup('A', 'SD');
+      const bracketHtml = document.getElementById('bracketTree')?.innerHTML || '';
+      return {
+        currentCategory: window.app.currentCategory,
+        firstTeam: sdStandings[0]?.teamId,
+        firstPts: sdStandings[0]?.points,
+        hasSdHeader: bracketHtml.includes('KATEGORI SD'),
+        leaksSmpTeam: bracketHtml.includes('SMPN 1 Maros')
+      };
+    });
+    assert.equal(sdCheck.currentCategory, 'SD');
+    assert.equal(sdCheck.firstTeam, 'SD_A1');
+    assert.equal(sdCheck.firstPts, 3);
+    assert.equal(sdCheck.hasSdHeader, true, 'Bagan berpindah ke kategori SD');
+    assert.equal(sdCheck.leaksSmpTeam, false, 'Data tim SMP tidak bocor ke tampilan SD');
+    console.log('✓ Category isolation check (SMP vs SD) passed');
+
+    // TEST 6: Alur Login & Simpan Panitia (Lazy-Load admin.js -> Supabase Auth -> Edit & Save Footer)
+    await page.evaluate(() => {
+      window.app.switchTab('home');
+      window.admin.openLoginModal();
+    });
+    await page.waitForSelector('#adminLoginModal.active', { timeout: 6000 });
+    await page.waitForFunction(() => typeof window.admin.saveFooterConfig === 'function', { timeout: 6000 });
+
+    await page.fill('#adminEmailInput', 'panitia@acc.test');
+    await page.fill('#adminPasswordInput', 'PanitiaSecure2026!');
+    await page.click('#btnSubmitSupabaseAuth');
+
+    await page.waitForFunction(() => window.admin && window.admin.isAuthenticated === true, { timeout: 6000 });
+    const adminUiVisible = await page.evaluate(() => {
+      const btnAdmin = document.getElementById('btnOpenAdmin');
+      const btnEditFooter = document.getElementById('btnEditHomeFooter');
+      return {
+        btnAdminShown: btnAdmin && getComputedStyle(btnAdmin).display !== 'none',
+        btnEditFooterShown: btnEditFooter && getComputedStyle(btnEditFooter).display !== 'none'
+      };
+    });
+    assert.equal(adminUiVisible.btnAdminShown, true, 'Tombol Mode Panitia muncul setelah login');
+    assert.equal(adminUiVisible.btnEditFooterShown, true, 'Tombol Edit footer muncul setelah login');
+
+    await page.click('#btnEditHomeFooter');
+    await page.waitForSelector('#footerEditorModal.active');
+    await page.fill('#footerBrandTitleInput', 'ACC Smoke Verified 2026');
+    await page.click('#footerEditorForm button[type="submit"]');
+    await page.waitForFunction(() => {
+      const modal = document.getElementById('footerEditorModal');
+      const footer = document.getElementById('homeFooterContent');
+      return !modal.classList.contains('active') && footer.textContent.includes('ACC Smoke Verified 2026');
+    }, { timeout: 6000 });
+
+    const savedFooterRow = upsertedConfigPayloads.find(p => (Array.isArray(p) ? p[0] : p)?.id === 'home_footer_registry');
+    assert(savedFooterRow, 'Perubahan footer Panitia dikirim ke endpoint tournament_config Supabase');
+    console.log('✓ Admin login & save flow verified cleanly');
+
+    assert.equal(pageErrors.length, 0, `Ditemukan pageerror tak tertangani: ${pageErrors.join(' | ')}`);
+    console.log('ALL_E2E_SMOKE_TESTS_PASSED');
+  } finally {
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+}
+
+run().catch((err) => {
+  console.error('SMOKE_TEST_FAILED:', err);
+  process.exit(1);
+});

@@ -4,7 +4,8 @@
   "private": true,
   "description": "ACC Al-Fayyadh Champions Cup 2026 Portal",
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "test": "node scripts/smoke-test.mjs"
   },
   "repository": {
     "type": "git",
@@ -19,6 +20,7 @@
   },
   "homepage": "https://github.com/muhammadfikrihaekal00-cmd/ACCFUTSAL2026#readme",
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.65.1"
   }
 }
