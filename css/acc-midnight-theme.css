@@ -2284,6 +2284,43 @@ textarea:focus {
   box-shadow: var(--shadow-elevated) !important;
 }
 
+/* Champion Podium Card (Juara 1, 2, 3) - High-Contrast Midnight Gold */
+.bracket-champion-podium-card {
+  background: linear-gradient(145deg, rgba(120, 53, 15, 0.36) 0%, rgba(11, 19, 43, 0.96) 52%, rgba(217, 119, 6, 0.24) 100%) !important;
+  border: 2px solid #f59e0b !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 24px rgba(245, 158, 11, 0.22) !important;
+  color: #f8fafc !important;
+}
+
+.champ-banner-tag {
+  background: #f59e0b !important;
+  color: #060a17 !important;
+}
+
+.champ-podium-label {
+  color: #fbbf24 !important;
+}
+
+.champ-school-title {
+  color: #ffffff !important;
+}
+
+.champ-school-sub {
+  color: #cbd5e1 !important;
+}
+
+.champ-pill-silver {
+  background: rgba(148, 163, 184, 0.16) !important;
+  color: #f8fafc !important;
+  border-left-color: #cbd5e1 !important;
+}
+
+.champ-pill-bronze {
+  background: rgba(217, 119, 6, 0.22) !important;
+  color: #fde68a !important;
+  border-left-color: #f59e0b !important;
+}
+
 .match-card-header,
 .standings-card-header,
 .group-header,
@@ -8107,18 +8144,16 @@ body.has-home-footer main.container {
   inset: 0 0 auto 0;
   height: 5.5rem;
   pointer-events: none;
-  background: linear-gradient(
-    to bottom,
-    #060a17 0%,
-    #451a03 18%,
-    #b45309 36%,
-    #fbbf24 46%,
-    #fffbeb 52%,
-    #fde68a 60%,
-    #92400e 74%,
-    #2a1507 88%,
-    var(--footer-bg) 100%
-  );
+  background: linear-gradient(to bottom,
+      #060a17 0%,
+      #451a03 18%,
+      #b45309 36%,
+      #fbbf24 46%,
+      #fffbeb 52%,
+      #fde68a 60%,
+      #92400e 74%,
+      #2a1507 88%,
+      var(--footer-bg) 100%);
 }
 
 .home-footer-shell {
@@ -8227,6 +8262,7 @@ body.has-home-footer main.container {
 }
 
 @media (min-width: 1024px) {
+
   .home-footer-tagline,
   .home-footer-extra-note,
   .home-footer-organizer {
@@ -8343,6 +8379,7 @@ body.has-home-footer main.container {
 }
 
 @media (min-width: 1024px) {
+
   .home-footer-icon-link,
   .home-footer-icon-static {
     min-height: 36px;
@@ -8447,6 +8484,7 @@ body.has-home-footer main.container {
 }
 
 @media (max-width: 768px) {
+
   #pane-home #homeSaranSection,
   .home-saran-section {
     padding: 1.6rem 1.15rem;
@@ -8603,6 +8641,7 @@ body.has-home-footer main.container {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .saran-promo-notif,
   .saran-promo-notif *,
   .home-saran-section,
@@ -8613,6 +8652,7 @@ body.has-home-footer main.container {
 }
 
 @media print {
+
   .saran-promo-notif,
   .home-saran-section,
   .home-footer-section::before,

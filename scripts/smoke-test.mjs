@@ -76,12 +76,16 @@ function buildSeedFixtures() {
   });
 
   const teams = [
-    // SMP Group A & B (for standings math + QF1 knockout progression)
+    // SMP Groups A, B, C, D (complete tree through Champion Podium)
     makeTeam('SMP_A1', 'SMPN 1 Maros', 'SMP1', 'SMP', 'A'),
     makeTeam('SMP_A2', 'MTs Al-Fayyadh', 'MTF', 'SMP', 'A'),
     makeTeam('SMP_A3', 'SMPIT Darul', 'SMPIT', 'SMP', 'A'),
     makeTeam('SMP_B1', 'SMPN 2 Turikale', 'SMP2', 'SMP', 'B'),
     makeTeam('SMP_B2', 'MTs Negeri 1', 'MTSN1', 'SMP', 'B'),
+    makeTeam('SMP_C1', 'SMPN 3 Mandai', 'SMP3', 'SMP', 'C'),
+    makeTeam('SMP_C2', 'MTs Negeri 2', 'MTSN2', 'SMP', 'C'),
+    makeTeam('SMP_D1', 'SMPN 4 Bantimurung', 'SMP4', 'SMP', 'D'),
+    makeTeam('SMP_D2', 'SMP Islam Terpadu', 'SMPIS', 'SMP', 'D'),
     // SD teams (strict category isolation check)
     makeTeam('SD_A1', 'SDIT Qurrata', 'SDITQ', 'SD', 'A'),
     makeTeam('SD_A2', 'SDN 10 Maros', 'SDN10', 'SD', 'A')
@@ -111,13 +115,23 @@ function buildSeedFixtures() {
       round_name: 'Penyisihan Grup A', home_id: 'SMP_A2', away_id: 'SMP_A3',
       home_score: 4, away_score: 1, status: 'finished', date: '24 Nov 2026', time: '08:00'
     },
-    // SMP Group B: SMP_B1 beats SMP_B2 (2-0) -> Runner-up Group B is SMP_B2
+    // SMP Groups B, C, D finished
     {
       id: 'GB_1_SMP', stage: 'group', group_letter: 'B',
       round_name: 'Penyisihan Grup B', home_id: 'SMP_B1', away_id: 'SMP_B2',
       home_score: 2, away_score: 0, status: 'finished', date: '22 Nov 2026', time: '09:00'
     },
-    // QF1_SMP finished with Penalty Shootout: SMP_A1 2 (4) vs SMP_B2 2 (3) -> SMP_A1 advances to SF1_SMP
+    {
+      id: 'GC_1_SMP', stage: 'group', group_letter: 'C',
+      round_name: 'Penyisihan Grup C', home_id: 'SMP_C1', away_id: 'SMP_C2',
+      home_score: 3, away_score: 1, status: 'finished', date: '22 Nov 2026', time: '10:00'
+    },
+    {
+      id: 'GD_1_SMP', stage: 'group', group_letter: 'D',
+      round_name: 'Penyisihan Grup D', home_id: 'SMP_D1', away_id: 'SMP_D2',
+      home_score: 1, away_score: 0, status: 'finished', date: '22 Nov 2026', time: '11:00'
+    },
+    // QF1..QF4 finished (QF1 via Penalty Shootout: SMP_A1 2 (4) vs SMP_B2 2 (3))
     {
       id: 'QF1_SMP', stage: 'knockout', group_letter: null,
       round_name: 'Perempat Final 1', home_id: 'SMP_A1', away_id: 'SMP_B2',
@@ -125,12 +139,49 @@ function buildSeedFixtures() {
       home_score: 2, away_score: 2, penalty_home_score: 4, penalty_away_score: 3,
       penalty_winner: 'SMP_A1', status: 'finished', date: '27 Nov 2026', time: '08:00 - 08:45 WITA'
     },
-    // SF1_SMP pending winner of QF1
+    {
+      id: 'QF2_SMP', stage: 'knockout', group_letter: null,
+      round_name: 'Perempat Final 2', home_id: 'SMP_B1', away_id: 'SMP_A2',
+      home_placeholder: 'Juara Grup B', away_placeholder: 'Runner-up Grup A',
+      home_score: 2, away_score: 0, status: 'finished', date: '27 Nov 2026', time: '09:00 - 09:45 WITA'
+    },
+    {
+      id: 'QF3_SMP', stage: 'knockout', group_letter: null,
+      round_name: 'Perempat Final 3', home_id: 'SMP_C1', away_id: 'SMP_D2',
+      home_placeholder: 'Juara Grup C', away_placeholder: 'Runner-up Grup D',
+      home_score: 3, away_score: 1, status: 'finished', date: '27 Nov 2026', time: '10:00 - 10:45 WITA'
+    },
+    {
+      id: 'QF4_SMP', stage: 'knockout', group_letter: null,
+      round_name: 'Perempat Final 4', home_id: 'SMP_D1', away_id: 'SMP_C2',
+      home_placeholder: 'Juara Grup D', away_placeholder: 'Runner-up Grup C',
+      home_score: 2, away_score: 1, status: 'finished', date: '27 Nov 2026', time: '11:00 - 11:45 WITA'
+    },
+    // SF1_SMP & SF2_SMP finished -> populate FINAL_SMP & 3RD_SMP organically
     {
       id: 'SF1_SMP', stage: 'knockout', group_letter: null,
-      round_name: 'Semifinal 1', home_id: '', away_id: '',
+      round_name: 'Semifinal 1', home_id: 'SMP_A1', away_id: 'SMP_C1',
       home_placeholder: 'Pemenang QF 1', away_placeholder: 'Pemenang QF 3',
-      home_score: null, away_score: null, status: 'upcoming', date: '28 Nov 2026', time: '14:00 - 14:50 WITA'
+      home_score: 3, away_score: 0, status: 'finished', date: '28 Nov 2026', time: '14:00 - 14:50 WITA'
+    },
+    {
+      id: 'SF2_SMP', stage: 'knockout', group_letter: null,
+      round_name: 'Semifinal 2', home_id: 'SMP_B1', away_id: 'SMP_D1',
+      home_placeholder: 'Pemenang QF 2', away_placeholder: 'Pemenang QF 4',
+      home_score: 2, away_score: 1, status: 'finished', date: '28 Nov 2026', time: '15:00 - 15:50 WITA'
+    },
+    // Finished FINAL_SMP & 3RD_SMP to verify Champion Podium visibility & contrast
+    {
+      id: 'FINAL_SMP', stage: 'knockout', group_letter: null,
+      round_name: 'Grand Final', home_id: 'SMP_A1', away_id: 'SMP_B1',
+      home_placeholder: 'Pemenang Semifinal 1', away_placeholder: 'Pemenang Semifinal 2',
+      home_score: 3, away_score: 1, status: 'finished', date: '29 Nov 2026', time: '17:00 - 18:00 WITA'
+    },
+    {
+      id: '3RD_SMP', stage: 'knockout', group_letter: null,
+      round_name: 'Perebutan Juara 3', home_id: 'SMP_C1', away_id: 'SMP_D1',
+      home_placeholder: 'Kalah Semifinal 1', away_placeholder: 'Kalah Semifinal 2',
+      home_score: 2, away_score: 0, status: 'finished', date: '29 Nov 2026', time: '16:00 - 16:50 WITA'
     },
     // SD Group A: SD_A1 beats SD_A2 (5-0)
     {
@@ -327,7 +378,37 @@ async function run() {
     assert.equal(bracketCheck.smallEls, 2, 'Skor penalti home & away terender sebagai elemen <small> HTML asli');
     assert(bracketCheck.qfText.includes('FT (Pen. 4-3)'), 'Chip status FT (Pen. 4-3) tampil');
     assert(bracketCheck.sfText.includes('SMPN 1 Maros'), 'Pemenang adu penalti QF1 (SMPN 1 Maros) otomatis maju ke Semifinal 1');
-    console.log('✓ Knockout bracket penalty rendering & winner advancement check passed');
+
+    // Verify Champion Podium card has dark high-contrast surface (never cream background with white text!)
+    const podiumContrast = await page.evaluate(() => {
+      const card = document.querySelector('#bracketTree .bracket-champion-podium-card');
+      const title = card?.querySelector('.champ-school-title');
+      const label = card?.querySelector('.champ-podium-label');
+      const tag = card?.querySelector('.champ-banner-tag');
+      const silver = card?.querySelector('.champ-pill-silver');
+      const bronze = card?.querySelector('.champ-pill-bronze');
+      const parseRgb = (s) => (s || '').match(/\d+(\.\d+)?/g)?.slice(0, 3).map(Number) || [255, 255, 255];
+      const relLum = ([r, g, b]) => {
+        const toLin = (c) => { const v = c / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+        return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+      };
+      return {
+        hasCard: Boolean(card),
+        cardBg: card ? getComputedStyle(card).backgroundImage : '',
+        titleColor: title ? getComputedStyle(title).color : '',
+        labelColor: label ? getComputedStyle(label).color : '',
+        tagBg: tag ? getComputedStyle(tag).backgroundColor : '',
+        tagColor: tag ? getComputedStyle(tag).color : '',
+        tagLumDiff: tag ? (relLum(parseRgb(getComputedStyle(tag).backgroundColor)) - relLum(parseRgb(getComputedStyle(tag).color))) : 0,
+        silverColor: silver ? getComputedStyle(silver).color : '',
+        bronzeColor: bronze ? getComputedStyle(bronze).color : ''
+      };
+    });
+    assert.equal(podiumContrast.hasCard, true, 'Kartu podium juara tampil saat Final selesai');
+    assert(!podiumContrast.cardBg.includes('rgb(255, 251, 235)'), 'Kartu podium juara tidak memakai latar krem terang');
+    assert.equal(podiumContrast.titleColor, 'rgb(255, 255, 255)', 'Judul juara tampil putih tajam di latar gelap');
+    assert(podiumContrast.tagLumDiff > 0.35, 'Badge BAGAN KHUSUS JUARA 1 berkontras gelap di atas emas');
+    console.log('✓ Knockout bracket penalty rendering, winner advancement & podium contrast verified');
 
     // TEST 5: Filter Kategori SMP vs SD
     await page.evaluate(() => window.app.setCategory('SD'));
