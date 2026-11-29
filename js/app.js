@@ -4835,13 +4835,179 @@ var app = window.app = Object.assign(window.app || {}, {
       `).join("");
     }
 
-    // 3. Render Moments, Sponsors, Hero Banner & Editable Footer
+    // 3. Render Champions Podium Summary, Moments, Sponsors, Hero Banner & Editable Footer
+    this.renderHomeChampions();
     this.renderMoments();
     this.renderHeroBanner();
     this.renderSponsors();
     this.renderHomeFooter();
     this.updateAdminVisibility();
     this.initScrollReveal();
+  },
+
+  getKnockoutWinnerId(m) {
+    if (!m || m.status !== "finished") return null;
+    const h = Number(m.homeScore ?? m.homeScoreLive ?? 0);
+    const a = Number(m.awayScore ?? m.awayScoreLive ?? 0);
+    if (h > a) return m.homeId;
+    if (a > h) return m.awayId;
+    if (m.penaltyWinner) return m.penaltyWinner;
+    if (m.penaltyHomeScore !== null && m.penaltyAwayScore !== null && m.penaltyHomeScore !== undefined && m.penaltyAwayScore !== undefined) {
+      if (Number(m.penaltyHomeScore) > Number(m.penaltyAwayScore)) return m.homeId;
+      if (Number(m.penaltyAwayScore) > Number(m.penaltyHomeScore)) return m.awayId;
+    }
+    return null;
+  },
+
+  getCategoryPodiumSummary(category) {
+    const matches = this.store?.data?.matches || [];
+    const getCat = (m) => m.category || (m.id && m.id.endsWith("_SD") ? "SD" : "SMP");
+    const findStageMatch = (stageKey, fallbackId) => {
+      const catMatches = matches.filter(m => getCat(m) === category);
+      return catMatches.find(m => (m.knockoutKey || "").toLowerCase() === stageKey)
+        || catMatches.find(m => this.store.classifyKnockoutKey(m) === stageKey)
+        || catMatches.find(m => m.id === fallbackId)
+        || catMatches.find(m => this.store.classifyKnockoutStage(m) === stageKey)
+        || null;
+    };
+
+    const finalMatch = findStageMatch("final", `FINAL_${category}`);
+    const thirdMatch = findStageMatch("3rd", `3RD_${category}`);
+
+    let champTeam = null;
+    let runnerUpTeam = null;
+    let thirdTeam = null;
+    let finalScoreText = "";
+    let thirdScoreText = "";
+
+    const formatScoreText = (m) => {
+      if (!m || m.status !== "finished") return "";
+      const h = Number(m.homeScore ?? m.homeScoreLive ?? 0);
+      const a = Number(m.awayScore ?? m.awayScoreLive ?? 0);
+      const hasPen = m.penaltyHomeScore !== null && m.penaltyAwayScore !== null && m.penaltyHomeScore !== undefined && m.penaltyAwayScore !== undefined;
+      return hasPen ? `${h} - ${a} (Pen. ${m.penaltyHomeScore}-${m.penaltyAwayScore})` : `${h} - ${a}`;
+    };
+
+    if (finalMatch && finalMatch.status === "finished") {
+      const winnerId = this.getKnockoutWinnerId(finalMatch);
+      if (winnerId && winnerId === finalMatch.homeId) {
+        champTeam = this.store.getTeam(finalMatch.homeId);
+        runnerUpTeam = this.store.getTeam(finalMatch.awayId);
+      } else if (winnerId && winnerId === finalMatch.awayId) {
+        champTeam = this.store.getTeam(finalMatch.awayId);
+        runnerUpTeam = this.store.getTeam(finalMatch.homeId);
+      }
+      finalScoreText = formatScoreText(finalMatch);
+    }
+
+    if (thirdMatch && thirdMatch.status === "finished") {
+      const winnerId = this.getKnockoutWinnerId(thirdMatch);
+      if (winnerId && winnerId === thirdMatch.homeId) {
+        thirdTeam = this.store.getTeam(thirdMatch.homeId);
+      } else if (winnerId && winnerId === thirdMatch.awayId) {
+        thirdTeam = this.store.getTeam(thirdMatch.awayId);
+      }
+      thirdScoreText = formatScoreText(thirdMatch);
+    }
+
+    return {
+      category,
+      champTeam,
+      runnerUpTeam,
+      thirdTeam,
+      finalMatch,
+      thirdMatch,
+      finalScoreText,
+      thirdScoreText
+    };
+  },
+
+  renderHomeChampions() {
+    const container = document.getElementById("homeChampionsContainer");
+    if (!container) return;
+
+    this.store.syncKnockoutFromStandings();
+
+    const categories = [
+      { id: "SMP", title: "Kategori SMP / MTs", badge: "🏆 SMP" },
+      { id: "SD", title: "Kategori SD / MI", badge: "🎒 SD" }
+    ];
+
+    const renderTeamAvatar = (team, fallbackColor = "#10b981") => {
+      if (!team) {
+        return `<span class="hc-avatar hc-avatar-empty">⏳</span>`;
+      }
+      const safeLogo = team.logo ? _safeImg(team.logo, "") : "";
+      if (safeLogo) {
+        return `<span class="hc-avatar has-logo"><img src="${_esc(safeLogo)}"${_logoCorsAttr(safeLogo)} alt="${_esc(team.name)}" loading="lazy" decoding="async" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)"></span>`;
+      }
+      const initials = (team.shortName || team.name || "ACC").substring(0, 3).toUpperCase();
+      return `<span class="hc-avatar" style="background: ${_safeCol(team.badgeColor, fallbackColor)};">${_esc(initials)}</span>`;
+    };
+
+    const renderPodiumRow = (rankLabel, medal, team, scoreLabel, variantClass) => {
+      const isInteractive = Boolean(team && team.id);
+      const tagOpen = isInteractive
+        ? `<div class="hc-rank-row ${variantClass}" data-action="open-team" data-team-id="${_esc(team.id)}" title="Klik untuk melihat profil tim ${_esc(team.name)}">`
+        : `<div class="hc-rank-row ${variantClass} is-pending">`;
+      const teamTitle = team ? _esc(team.name) : "Menunggu hasil pertandingan";
+      const cityText = team && team.city ? _esc(team.city) : "";
+      return `
+        ${tagOpen}
+          ${renderTeamAvatar(team)}
+          <div class="hc-rank-info">
+            <div class="hc-rank-meta">
+              <span class="hc-medal-label">${medal} ${_esc(rankLabel)}</span>
+              ${scoreLabel ? `<span class="hc-score-pill">${_esc(scoreLabel)}</span>` : ""}
+            </div>
+            <div class="hc-team-name">${teamTitle}</div>
+            ${cityText ? `<div class="hc-team-sub">📍 ${cityText}</div>` : ""}
+          </div>
+        </div>
+      `;
+    };
+
+    container.innerHTML = categories.map(cat => {
+      const summary = this.getCategoryPodiumSummary(cat.id);
+      const hasAnyWinner = Boolean(summary.champTeam || summary.runnerUpTeam || summary.thirdTeam);
+
+      return `
+        <article class="home-champion-cat-card" data-champ-category="${cat.id}">
+          <header class="hc-card-header">
+            <div class="hc-cat-title-wrap">
+              <span class="hc-cat-badge ${cat.id === "SD" ? "is-sd" : "is-smp"}">${cat.badge}</span>
+              <h3 class="hc-cat-heading">${_esc(cat.title)}</h3>
+            </div>
+            <button type="button" class="hc-bracket-link-btn" data-champ-bracket="${cat.id}">
+              Lihat bagan ➔
+            </button>
+          </header>
+
+          <div class="hc-podium-list">
+            ${renderPodiumRow("Juara 1 • Champion", "🥇", summary.champTeam, summary.finalScoreText ? `Final ${summary.finalScoreText}` : "", "is-gold")}
+            ${renderPodiumRow("Juara 2 • Runner-up", "🥈", summary.runnerUpTeam, "", "is-silver")}
+            ${renderPodiumRow("Juara 3", "🥉", summary.thirdTeam, summary.thirdScoreText ? `Juara 3 ${summary.thirdScoreText}` : "", "is-bronze")}
+          </div>
+
+          ${!hasAnyWinner ? `<p class="hc-pending-note">Daftar juara terisi otomatis setelah Grand Final &amp; Perebutan Juara 3 selesai.</p>` : ""}
+        </article>
+      `;
+    }).join("");
+
+    if (!container.dataset.champBound) {
+      container.dataset.champBound = "1";
+      container.addEventListener("click", (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest("[data-champ-bracket]") : null;
+        if (!btn) return;
+        const targetCat = btn.dataset.champBracket;
+        if (targetCat && typeof this.setCategory === "function") {
+          this.setCategory(targetCat, false);
+        }
+        if (typeof this.switchTab === "function") {
+          this.switchTab("bracket");
+        }
+      });
+    }
   },
 
   getDefaultFooterConfig() {
@@ -6306,22 +6472,8 @@ var app = window.app = Object.assign(window.app || {}, {
     let runnerUpTeam = null;
     let thirdTeam = null;
 
-    const getMatchWinnerId = (m) => {
-      if (!m || m.status !== "finished") return null;
-      const h = Number(m.homeScore ?? m.homeScoreLive ?? 0);
-      const a = Number(m.awayScore ?? m.awayScoreLive ?? 0);
-      if (h > a) return m.homeId;
-      if (a > h) return m.awayId;
-      if (m.penaltyWinner) return m.penaltyWinner;
-      if (m.penaltyHomeScore !== null && m.penaltyAwayScore !== null && m.penaltyHomeScore !== undefined && m.penaltyAwayScore !== undefined) {
-        if (m.penaltyHomeScore > m.penaltyAwayScore) return m.homeId;
-        if (m.penaltyAwayScore > m.penaltyHomeScore) return m.awayId;
-      }
-      return null;
-    };
-
     if (finalMatch && finalMatch.status === "finished") {
-      const winnerId = getMatchWinnerId(finalMatch);
+      const winnerId = this.getKnockoutWinnerId(finalMatch);
       if (winnerId === finalMatch.homeId) {
         champTeam = this.store.getTeam(finalMatch.homeId);
         runnerUpTeam = this.store.getTeam(finalMatch.awayId);
@@ -6332,7 +6484,7 @@ var app = window.app = Object.assign(window.app || {}, {
     }
 
     if (thirdMatch && thirdMatch.status === "finished") {
-      const winnerId = getMatchWinnerId(thirdMatch);
+      const winnerId = this.getKnockoutWinnerId(thirdMatch);
       if (winnerId === thirdMatch.homeId) {
         thirdTeam = this.store.getTeam(thirdMatch.homeId);
       } else if (winnerId === thirdMatch.awayId) {
@@ -6355,7 +6507,7 @@ var app = window.app = Object.assign(window.app || {}, {
       const isFinished = m.status === "finished" && hasDeterminedHome && hasDeterminedAway;
 
       const hasPenalties = isFinished && (m.penaltyHomeScore !== null && m.penaltyAwayScore !== null && m.penaltyHomeScore !== undefined && m.penaltyAwayScore !== undefined);
-      const winnerId = (hasDeterminedHome && hasDeterminedAway) ? getMatchWinnerId(m) : null;
+      const winnerId = (hasDeterminedHome && hasDeterminedAway) ? this.getKnockoutWinnerId(m) : null;
       const isHomeWinner = isFinished && winnerId === m.homeId;
       const isAwayWinner = isFinished && winnerId === m.awayId;
 

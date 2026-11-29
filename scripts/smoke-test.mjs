@@ -327,7 +327,26 @@ async function run() {
     assert.equal(layoutMetrics.footerWidth, layoutMetrics.vw, 'Footer penuh 100% lebar viewport tanpa space kiri/kanan');
     assert(layoutMetrics.saranWidth < layoutMetrics.footerWidth, 'Kotak Saran tampil sebagai box tersendiri lebih ramping dari footer full-bleed');
     assert(layoutMetrics.logoWidth >= 88, `Logo awal footer harus besar (${layoutMetrics.logoWidth}px)`);
-    console.log('✓ Layout check: Kotak Saran separate box + full-bleed footer + big logo verified');
+
+    // Verify Champions Showcase sits directly below Statistik Penyelenggaraan & shows SMP winners
+    const champsCheck = await page.evaluate(() => {
+      const statsEl = document.getElementById('homeStatsShowcase');
+      const champsEl = document.getElementById('homeChampionsSection');
+      const momentsEl = document.getElementById('accMomentsContainer');
+      const smpCard = document.querySelector('#homeChampionsContainer [data-champ-category="SMP"]');
+      const sdCard = document.querySelector('#homeChampionsContainer [data-champ-category="SD"]');
+      return {
+        orderStatsToChamps: Boolean(statsEl && champsEl && (statsEl.compareDocumentPosition(champsEl) & Node.DOCUMENT_POSITION_FOLLOWING)),
+        orderChampsToMoments: Boolean(champsEl && momentsEl && (champsEl.compareDocumentPosition(momentsEl) & Node.DOCUMENT_POSITION_FOLLOWING)),
+        smpText: smpCard ? smpCard.textContent : '',
+        sdText: sdCard ? sdCard.textContent : ''
+      };
+    });
+    assert.equal(champsCheck.orderStatsToChamps, true, '#homeChampionsSection berada setelah #homeStatsShowcase');
+    assert.equal(champsCheck.orderChampsToMoments, true, '#homeChampionsSection berada sebelum #accMomentsContainer');
+    assert(champsCheck.smpText.includes('SMPN 1 Maros') && champsCheck.smpText.includes('SMPN 2 Turikale') && champsCheck.smpText.includes('SMPN 3 Mandai'), 'Juara 1, 2, dan 3 SMP tampil lengkap di section Informasi Juara');
+    assert(champsCheck.sdText.includes('Menunggu hasil pertandingan'), 'Kategori SD menampilkan placeholder rapi sebelum final SD selesai');
+    console.log('✓ Layout check: Champions Showcase below stats + Kotak Saran + full-bleed footer + big logo verified');
 
     // Verify Suggestion Promo Notification appears and clicking it scrolls directly to #homeSaranSection
     await page.waitForSelector('#saranPromoNotif.is-visible', { timeout: 4000 });

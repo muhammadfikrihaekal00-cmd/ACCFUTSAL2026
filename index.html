@@ -12,7 +12,7 @@
 
   <!-- Preload Critical Stylesheets & Hero Emblem for Instant LCP -->
   <link rel="preload" as="style" href="/css/styles.css?v=20261128_v88">
-  <link rel="preload" as="style" href="/css/acc-midnight-theme.css?v=20261129_v109">
+  <link rel="preload" as="style" href="/css/acc-midnight-theme.css?v=20261129_v110">
   <link rel="preload" as="image" href="/assets/acc_logo.webp" type="image/webp" fetchpriority="high">
 
   <!-- Preconnect Candidates for Lightning LCP -->
@@ -365,7 +365,7 @@
 
   <!-- Core Stylesheets (Loaded Synchronously for 100% Smooth, Glitch-Free Rendering) -->
   <link rel="stylesheet" href="/css/styles.css?v=20261128_v88">
-  <link rel="stylesheet" href="/css/acc-midnight-theme.css?v=20261129_v109">
+  <link rel="stylesheet" href="/css/acc-midnight-theme.css?v=20261129_v110">
 </head>
 
 <body class="snap-scroll-active">
@@ -494,6 +494,8 @@
           aria-label="Slide 1: Beranda Utama"></button>
         <button type="button" class="slide-nav-dot" data-target="homeStatsShowcase" title="Statistik Turnamen"
           aria-label="Slide 2: Statistik Turnamen"></button>
+        <button type="button" class="slide-nav-dot" data-target="homeChampionsSection" title="Informasi Juara"
+          aria-label="Slide 3: Informasi Juara"></button>
         <button type="button" class="slide-nav-dot" data-target="accMomentsContainer" title="Momen Turnamen"
           aria-label="Slide 3: Momen Turnamen"></button>
         <button type="button" class="slide-nav-dot" data-target="mvpSpotlightSection" title="MVP Turnamen"
@@ -546,6 +548,21 @@
             <div class="stat-val">64</div>
             <div class="stat-lbl">Total Laga</div>
           </div>
+        </div>
+      </section>
+
+      <!-- INFORMASI JUARA TURNAMEN (SMP & SD) -->
+      <section class="home-champions-section home-slide-section scroll-reveal" id="homeChampionsSection"
+        aria-labelledby="homeChampionsTitle">
+        <div class="slide-section-header">
+          <div class="slide-kicker-pill">
+            <span class="slide-kicker-dot"></span>
+            <span>PODIUM KEJUARAAN ACC 2026</span>
+          </div>
+          <h2 class="slide-main-title" id="homeChampionsTitle">Informasi Juara Turnamen</h2>
+        </div>
+        <div class="home-champions-grid" id="homeChampionsContainer">
+          <!-- Rendered dynamically by app.renderHomeChampions() -->
         </div>
       </section>
 
@@ -3632,7 +3649,7 @@
   <script defer src="/js/security.js?v=20261129_v104"></script>
   <script defer src="/js/supabase-client.js?v=20261129_v104"></script>
   <script defer src="/js/data.js?v=20261129_v104"></script>
-  <script defer src="/js/app.js?v=20261129_v104"></script>
+  <script defer src="/js/app.js?v=20261129_v110"></script>
   <script defer src="/js/saran.js?v=20261129_v103"></script>
 
   <!-- Auto-Cleaner for PWA Caches & Stale Registrations -->
