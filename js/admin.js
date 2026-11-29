@@ -3392,6 +3392,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     setVal("footerContactLabelInput", f.contactLabel);
     setVal("footerContactInfoInput", f.contactInfo);
     setVal("footerInstagramInput", f.socialInstagram);
+    setVal("footerEmailInput", f.contactEmail || "");
     setVal("footerExtraNoteInput", f.extraNote);
     setVal("footerCopyrightInput", f.copyrightText);
 
@@ -3426,6 +3427,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       contactLabel: getVal("footerContactLabelInput"),
       contactInfo: getVal("footerContactInfoInput"),
       socialInstagram: getVal("footerInstagramInput"),
+      contactEmail: getVal("footerEmailInput"),
       extraNote: getVal("footerExtraNoteInput"),
       copyrightText: getVal("footerCopyrightInput") || defaults.copyrightText || "© 2026 Ma'had Tahfizhul Qur'an Al Fayyadh"
     };
@@ -3476,6 +3478,125 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       "🔄 Footer beranda dikembalikan ke default & disinkronkan!",
       "Reset footer beranda"
     );
+  },
+
+  // INBOX KOTAK SARAN PENGUNJUNG (PANITIA ONLY)
+  async openSuggestionsModal() {
+    if (!this.isAuthenticated) {
+      this.openLoginModal();
+      return;
+    }
+    const modal = document.getElementById("adminSuggestionsModal");
+    if (modal) modal.classList.add("active");
+    await this.loadSuggestions();
+  },
+
+  closeSuggestionsModal() {
+    document.getElementById("adminSuggestionsModal")?.classList.remove("active");
+  },
+
+  async loadSuggestions() {
+    const listEl = document.getElementById("adminSuggestionsList");
+    const summaryEl = document.getElementById("suggestionsSummaryText");
+    if (!listEl) return;
+    if (!this.isAuthenticated) {
+      listEl.innerHTML = `<p style="font-size:0.85rem;color:#ef4444;">Akses ditolak. Silakan login sebagai panitia.</p>`;
+      return;
+    }
+
+    listEl.innerHTML = `<p style="font-size:0.85rem;color:var(--text-muted);">Memuat kotak saran dari Supabase...</p>`;
+    if (!window.SupabaseService || typeof window.SupabaseService.fetchSuggestions !== "function") {
+      listEl.innerHTML = `<p style="font-size:0.85rem;color:#f59e0b;">Layanan Supabase belum tersedia.</p>`;
+      return;
+    }
+
+    const res = await window.SupabaseService.fetchSuggestions();
+    if (!res || !res.ok) {
+      const errText = _adminEsc(res && res.error ? res.error : "Tabel public.suggestions belum dibuat di Supabase SQL Editor.");
+      listEl.innerHTML = `<div style="padding:12px;border:1px solid rgba(245,158,11,0.35);border-radius:10px;background:rgba(245,158,11,0.08);font-size:0.84rem;color:#fde68a;">⚠️ Gagal memuat saran: ${errText}</div>`;
+      return;
+    }
+
+    const rows = Array.isArray(res.rows) ? res.rows : [];
+    const openCount = rows.filter(r => !r.handled).length;
+    if (summaryEl) {
+      summaryEl.textContent = `Total ${rows.length} saran (${openCount} belum ditangani). Hanya terlihat oleh panitia.`;
+    }
+
+    if (rows.length === 0) {
+      listEl.innerHTML = `<p style="font-size:0.86rem;color:var(--text-muted);padding:12px 0;">Belum ada saran masuk dari pengunjung.</p>`;
+      return;
+    }
+
+    listEl.innerHTML = rows.map(row => {
+      const safeId = _adminEsc(row.id);
+      const safeCat = _adminEsc(row.category || "Lainnya");
+      const safeMsg = _adminEsc(row.message || "");
+      const safeAuthor = row.author ? _adminEsc(row.author) : "Anonim";
+      const dateStr = row.created_at ? _adminEsc(new Date(row.created_at).toLocaleString("id-ID")) : "";
+      const isHandled = !!row.handled;
+      const badgeStyle = isHandled
+        ? "background:rgba(16,185,129,0.16);color:#34d399;border:1px solid rgba(16,185,129,0.35);"
+        : "background:rgba(245,158,11,0.16);color:#fbbf24;border:1px solid rgba(245,158,11,0.35);";
+
+      return `
+        <div class="suggestion-admin-card" style="padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.1);background:rgba(15,23,42,0.65);display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:0.78rem;font-weight:700;padding:3px 9px;border-radius:999px;${badgeStyle}">
+              ${isHandled ? "✅ Ditangani" : "🕒 Baru"} • ${safeCat}
+            </span>
+            <span style="font-size:0.76rem;color:#94a3b8;">${dateStr}</span>
+          </div>
+          <p style="margin:0;font-size:0.88rem;line-height:1.5;color:#f8fafc;white-space:pre-wrap;word-break:break-word;">${safeMsg}</p>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px solid rgba(255,255,255,0.06);">
+            <span style="font-size:0.78rem;color:#cbd5e1;">Pengirim: <strong>${safeAuthor}</strong></span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-outline btn-sm" data-saran-action="toggle" data-saran-id="${safeId}" data-saran-next="${isHandled ? "0" : "1"}">
+                ${isHandled ? "Buka Kembali" : "Tandai Ditangani"}
+              </button>
+              <button type="button" class="btn btn-outline btn-sm" data-saran-action="delete" data-saran-id="${safeId}" style="color:#f87171;border-color:rgba(239,68,68,0.4);">
+                Hapus
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    if (!listEl.dataset.saranListBound) {
+      listEl.dataset.saranListBound = "1";
+      listEl.addEventListener("click", async (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest("[data-saran-action]") : null;
+        if (!btn) return;
+        const action = btn.dataset.saranAction;
+        const id = btn.dataset.saranId;
+        if (!id) return;
+        if (action === "toggle") {
+          await this.toggleSuggestionHandled(id, btn.dataset.saranNext === "1");
+        } else if (action === "delete") {
+          await this.deleteSuggestion(id);
+        }
+      });
+    }
+  },
+
+  async toggleSuggestionHandled(id, handled) {
+    if (!this.isAuthenticated || !window.SupabaseService) return;
+    const ok = await window.SupabaseService.updateSuggestionHandled(id, handled);
+    if (ok) {
+      window.app?.showToast(handled ? "✅ Saran ditandai sudah ditangani." : "🕒 Status saran dibuka kembali.");
+      await this.loadSuggestions();
+    }
+  },
+
+  async deleteSuggestion(id) {
+    if (!this.isAuthenticated || !window.SupabaseService) return;
+    if (!confirm("Hapus saran ini secara permanen?")) return;
+    const ok = await window.SupabaseService.deleteSuggestion(id);
+    if (ok) {
+      window.app?.showToast("🗑️ Saran berhasil dihapus.");
+      await this.loadSuggestions();
+    }
   },
 
   // BACKUP & RESTORE

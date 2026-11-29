@@ -810,6 +810,88 @@
       }
     }
 
+    // Kotak Saran Pengunjung: publik hanya bisa INSERT tanpa .select() (sesuai RLS tanpa SELECT publik)
+    async submitSuggestion({ category, message, author }) {
+      if ((!this.client || !this.isConfigured) && window.supabase) this.init();
+      if (!this.client || !this.isConfigured) {
+        return { ok: false, error: 'Layanan database belum tersambung.' };
+      }
+      const cleanCat = String(category || '').trim().slice(0, 60);
+      const cleanMsg = String(message || '').trim().slice(0, 500);
+      const cleanAuthor = String(author || '').trim().slice(0, 60) || null;
+      if (!cleanCat) return { ok: false, error: 'Pilih kategori saran terlebih dahulu.' };
+      if (cleanMsg.length < 10) return { ok: false, error: 'Saran terlalu pendek. Tulis minimal 10 karakter.' };
+
+      try {
+        const { error } = await this.client
+          .from('suggestions')
+          .insert({ category: cleanCat, message: cleanMsg, author: cleanAuthor });
+        if (error) {
+          return { ok: false, error: error.message || 'Saran belum terkirim.' };
+        }
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: (err && err.message) ? err.message : 'Saran belum terkirim.' };
+      }
+    }
+
+    async fetchSuggestions() {
+      if (!(await this._requireAdminSession('Baca kotak saran'))) return { ok: false, rows: [] };
+      try {
+        const { data, error } = await this.client
+          .from('suggestions')
+          .select('id, created_at, category, message, author, handled')
+          .order('created_at', { ascending: false })
+          .limit(150);
+        if (error) {
+          this._notifyWriteError(error, 'Baca kotak saran');
+          return { ok: false, rows: [], error: error.message };
+        }
+        return { ok: true, rows: Array.isArray(data) ? data : [] };
+      } catch (err) {
+        this._notifyWriteError(err, 'Baca kotak saran');
+        return { ok: false, rows: [], error: err && err.message ? err.message : 'error' };
+      }
+    }
+
+    async updateSuggestionHandled(id, handled) {
+      if (!id) return false;
+      if (!(await this._requireAdminSession('Perbarui status saran'))) return false;
+      try {
+        const { error } = await this.client
+          .from('suggestions')
+          .update({ handled: !!handled })
+          .eq('id', id);
+        if (error) {
+          this._notifyWriteError(error, 'Perbarui status saran');
+          return false;
+        }
+        return true;
+      } catch (err) {
+        this._notifyWriteError(err, 'Perbarui status saran');
+        return false;
+      }
+    }
+
+    async deleteSuggestion(id) {
+      if (!id) return false;
+      if (!(await this._requireAdminSession('Hapus saran'))) return false;
+      try {
+        const { error } = await this.client
+          .from('suggestions')
+          .delete()
+          .eq('id', id);
+        if (error) {
+          this._notifyWriteError(error, 'Hapus saran');
+          return false;
+        }
+        return true;
+      } catch (err) {
+        this._notifyWriteError(err, 'Hapus saran');
+        return false;
+      }
+    }
+
     // Push Team Logo to Dedicated Registry Table
     async syncTeamLogo(teamId, logoUrl) {
       if (!teamId) return false;

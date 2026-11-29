@@ -4849,6 +4849,7 @@ var app = window.app = Object.assign(window.app || {}, {
       contactLabel: "Sekretariat Panitia ACC 2026",
       contactInfo: cfg.contactCommittee || "0859-3322-8817 (Ust. Ahmadi)",
       socialInstagram: "@accfutsal.official",
+      contactEmail: "",
       extraNote: "Portal resmi jadwal pertandingan, klasemen grup, bagan gugur, dan peraturan.",
       copyrightText: "© 2026 Ma'had Tahfizhul Qur'an Al Fayyadh"
     };
@@ -4878,6 +4879,13 @@ var app = window.app = Object.assign(window.app || {}, {
       digits = "+62" + digits.slice(1);
     }
     return `tel:${digits}`;
+  },
+
+  _formatFooterContactDisplay(rawContact) {
+    const str = String(rawContact || "").trim();
+    const picMatch = str.match(/^(.*?)(\([^()]+\))(.*)$/);
+    if (!picMatch) return _esc(str);
+    return `${_esc(picMatch[1])}<span class="home-footer-who">${_esc(picMatch[2])}</span>${_esc(picMatch[3])}`;
   },
 
   _bindHomeFooterEvents(container) {
@@ -4913,34 +4921,58 @@ var app = window.app = Object.assign(window.app || {}, {
     const saved = (this.store && this.store.data && this.store.data.config && this.store.data.config.footer) || {};
     const f = { ...defaults, ...saved };
     const isPanitia = this.isAdmin();
+    const activeTab = this.currentTab || "home";
+    const tabBtn = (id, label) => {
+      const isCurrent = activeTab === id;
+      return `<li><button type="button" class="home-footer-nav-link" data-footer-tab="${id}"${isCurrent ? ' aria-current="page"' : ""}>${label}</button></li>`;
+    };
 
     const mapUrl = this._safeFooterHttpsUrl(f.venueMapUrl);
     const venueLine = f.venueText
       ? (mapUrl
-        ? `<a href="${_esc(mapUrl)}" target="_blank" rel="noopener noreferrer" class="home-footer-inline-link">${_esc(f.venueText)}<span class="visually-hidden"> (buka peta lokasi di tab baru)</span></a>`
-        : `<span>${_esc(f.venueText)}</span>`)
+        ? `<li><a href="${_esc(mapUrl)}" target="_blank" rel="noopener noreferrer" class="home-footer-icon-link">
+            <svg aria-hidden="true"><use href="#acc-i-map"/></svg>
+            <span>${_esc(f.venueText)}<span class="visually-hidden"> (buka peta lokasi di tab baru)</span></span>
+          </a></li>`
+        : `<li class="home-footer-icon-static">
+            <svg aria-hidden="true"><use href="#acc-i-map"/></svg>
+            <span>${_esc(f.venueText)}</span>
+          </li>`)
       : "";
 
     const telHref = this._buildFooterTelHref(f.contactInfo);
-    const contactValueHtml = f.contactInfo
+    const formattedContact = this._formatFooterContactDisplay(f.contactInfo);
+    const contactRow = f.contactInfo
       ? (telHref
-        ? `<a href="${_esc(telHref)}" class="home-footer-inline-link home-footer-tel">${_esc(f.contactInfo)}</a>`
-        : `<span>${_esc(f.contactInfo)}</span>`)
+        ? `<li><a href="${_esc(telHref)}" class="home-footer-icon-link">
+            <svg aria-hidden="true"><use href="#acc-i-phone"/></svg>
+            <span>${formattedContact}</span>
+          </a></li>`
+        : `<li class="home-footer-icon-static">
+            <svg aria-hidden="true"><use href="#acc-i-phone"/></svg>
+            <span>${formattedContact}</span>
+          </li>`)
       : "";
 
-    const contactBlock = f.contactInfo
-      ? `<div class="home-footer-contact-line">${f.contactLabel ? `<span class="home-footer-contact-label">${_esc(f.contactLabel)}</span>` : ""}${contactValueHtml}</div>`
+    const cleanEmail = String(f.contactEmail || "").trim();
+    const emailRow = (cleanEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail))
+      ? `<li><a href="mailto:${_esc(cleanEmail)}" class="home-footer-icon-link">
+          <svg aria-hidden="true"><use href="#acc-i-mail"/></svg>
+          <span>${_esc(cleanEmail)}</span>
+        </a></li>`
       : "";
 
     const igUrl = this._buildFooterInstagramUrl(f.socialInstagram);
     const igRow = f.socialInstagram
       ? (igUrl
-        ? `<a href="${_esc(igUrl)}" target="_blank" rel="noopener noreferrer" class="home-footer-social-link">
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
+        ? `<li><a href="${_esc(igUrl)}" target="_blank" rel="noopener noreferrer" class="home-footer-icon-link">
+            <svg aria-hidden="true"><use href="#acc-i-instagram"/></svg>
+            <span>${_esc(f.socialInstagram)}<span class="visually-hidden"> (buka Instagram di tab baru)</span></span>
+          </a></li>`
+        : `<li class="home-footer-icon-static">
+            <svg aria-hidden="true"><use href="#acc-i-instagram"/></svg>
             <span>${_esc(f.socialInstagram)}</span>
-            <span class="visually-hidden"> (buka Instagram di tab baru)</span>
-          </a>`
-        : `<div class="home-footer-contact-line"><span>${_esc(f.socialInstagram)}</span></div>`)
+          </li>`)
       : "";
 
     const noteRow = f.extraNote
@@ -4951,50 +4983,50 @@ var app = window.app = Object.assign(window.app || {}, {
       <div class="home-footer-main">
         <div class="home-footer-brand">
           <div class="home-footer-brand-head">
-            <img src="/assets/acc_logo.webp" alt="Logo resmi Al-Fayyadh Champions Cup 2026" width="40" height="40" loading="lazy" decoding="async" class="home-footer-logo">
+            <img src="/assets/acc_logo.webp" alt="Logo resmi Al-Fayyadh Champions Cup 2026" width="52" height="52" loading="lazy" decoding="async" class="home-footer-logo">
             <h2 class="home-footer-title">${_esc(f.brandTitle || defaults.brandTitle)}</h2>
           </div>
           <p class="home-footer-tagline">${_esc(f.tagline || defaults.tagline)}</p>
           ${noteRow}
-          ${f.organizer ? `<p class="home-footer-organizer">Diselenggarakan oleh <strong>${_esc(f.organizer)}</strong></p>` : ""}
+          ${f.organizer ? `<p class="home-footer-organizer">Penyelenggara: <span class="home-footer-who">${_esc(f.organizer)}</span></p>` : ""}
         </div>
 
-        <nav class="home-footer-group" aria-label="Pertandingan">
-          <h3 class="home-footer-group-title">Pertandingan</h3>
+        <nav class="home-footer-group" aria-label="Tautan cepat">
+          <h3 class="home-footer-group-title">Tautan cepat</h3>
           <ul class="home-footer-nav-list">
-            <li><button type="button" class="home-footer-nav-link" data-footer-tab="matches">Jadwal pertandingan</button></li>
-            <li><button type="button" class="home-footer-nav-link" data-footer-tab="standings">Klasemen grup</button></li>
-            <li><button type="button" class="home-footer-nav-link" data-footer-tab="draw">Undian grup</button></li>
-            <li><button type="button" class="home-footer-nav-link" data-footer-tab="bracket">Bagan gugur</button></li>
+            ${tabBtn("home", "Beranda")}
+            ${tabBtn("matches", "Jadwal pertandingan")}
+            ${tabBtn("standings", "Klasemen grup")}
+            ${tabBtn("bracket", "Bagan gugur")}
           </ul>
         </nav>
 
         <nav class="home-footer-group" aria-label="Peserta dan regulasi">
           <h3 class="home-footer-group-title">Peserta &amp; regulasi</h3>
           <ul class="home-footer-nav-list">
-            <li><button type="button" class="home-footer-nav-link" data-footer-tab="teams">Daftar tim &amp; pemain</button></li>
-            <li><button type="button" class="home-footer-nav-link" data-footer-tab="stats">Top skor &amp; disiplin</button></li>
-            <li><button type="button" class="home-footer-nav-link" data-footer-tab="juknis">Peraturan turnamen</button></li>
+            ${tabBtn("draw", "Undian grup")}
+            ${tabBtn("teams", "Daftar tim &amp; pemain")}
+            ${tabBtn("stats", "Top skor &amp; disiplin")}
+            ${tabBtn("juknis", "Peraturan turnamen")}
           </ul>
         </nav>
 
         <div class="home-footer-group home-footer-contact-col">
-          <h3 class="home-footer-group-title">Lokasi &amp; kontak</h3>
-          ${(f.scheduleText || f.venueText) ? `
-            <div class="home-footer-event-highlight">
-              ${f.scheduleText ? `<div class="home-footer-event-date">${_esc(f.scheduleText)}</div>` : ""}
-              ${venueLine ? `<div class="home-footer-event-venue">${venueLine}</div>` : ""}
-            </div>
-          ` : ""}
+          <h3 class="home-footer-group-title">Hubungi kami</h3>
+          ${f.scheduleText ? `<p class="home-footer-schedule-note">${_esc(f.scheduleText)}</p>` : ""}
           <address class="home-footer-address">
-            ${contactBlock}
-            ${igRow}
+            <ul class="home-footer-contact-list">
+              ${contactRow}
+              ${emailRow}
+              ${venueLine}
+              ${igRow}
+            </ul>
           </address>
         </div>
       </div>
 
       <div class="home-footer-bottom">
-        <span class="home-footer-copyright">${_esc(f.copyrightText || defaults.copyrightText)}</span>
+        <p class="home-footer-copyright">${_esc(f.copyrightText || defaults.copyrightText)}</p>
         <nav class="home-footer-utility-nav" aria-label="Utilitas beranda">
           <ul class="home-footer-utility-list">
             <li><button type="button" class="home-footer-utility-link" data-footer-tab="juknis">Peraturan resmi</button></li>

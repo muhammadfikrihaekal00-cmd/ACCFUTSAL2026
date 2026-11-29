@@ -12,7 +12,7 @@
 
   <!-- Preload Critical Stylesheets & Hero Emblem for Instant LCP -->
   <link rel="preload" as="style" href="/css/styles.css?v=20261128_v88">
-  <link rel="preload" as="style" href="/css/acc-midnight-theme.css?v=20261129_v99">
+  <link rel="preload" as="style" href="/css/acc-midnight-theme.css?v=20261129_v100">
   <link rel="preload" as="image" href="/assets/acc_logo.webp" type="image/webp" fetchpriority="high">
 
   <!-- Preconnect Candidates for Lightning LCP -->
@@ -248,7 +248,7 @@
       if (window._adminModulePromise) return window._adminModulePromise;
       window._adminModulePromise = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/js/admin.js?v=20261129_v99";
+        s.src = "/js/admin.js?v=20261129_v100";
         s.async = false;
         s.onload = function () {
           window._adminModuleLoaded = true;
@@ -322,6 +322,7 @@
       openMomentEditorModal: function () { return _callRealAdmin("openMomentEditorModal", arguments); },
       openSponsorEditorModal: function () { return _callRealAdmin("openSponsorEditorModal", arguments); },
       openFooterEditorModal: function () { return _callRealAdmin("openFooterEditorModal", arguments); },
+      openSuggestionsModal: function () { return _callRealAdmin("openSuggestionsModal", arguments); },
       openManageMvpModal: function () { return _callRealAdmin("openManageMvpModal", arguments); },
       openAddNewMatchModal: function () { return _callRealAdmin("openAddNewMatchModal", arguments); },
       loginWithSupabase: function () { return _callRealAdmin("loginWithSupabase", arguments); }
@@ -364,7 +365,7 @@
 
   <!-- Core Stylesheets (Loaded Synchronously for 100% Smooth, Glitch-Free Rendering) -->
   <link rel="stylesheet" href="/css/styles.css?v=20261128_v88">
-  <link rel="stylesheet" href="/css/acc-midnight-theme.css?v=20261129_v99">
+  <link rel="stylesheet" href="/css/acc-midnight-theme.css?v=20261129_v100">
 </head>
 
 <body class="snap-scroll-active">
@@ -712,13 +713,84 @@
         <div id="sponsorsSecondaryGrid" style="display: none;"></div>
       </div>
 
-      <!-- HOME FOOTER (DAPAT DIEDIT PANITIA) -->
-      <footer id="homeFooterSection" class="home-footer-section" role="contentinfo"
-        aria-label="Informasi turnamen dan navigasi akhir ACC 2026">
-        <div id="homeFooterContent" class="home-footer-shell">
-          <!-- Rendered dynamically by app.renderHomeFooter() -->
-        </div>
-      </footer>
+      <!-- KOTAK SARAN PENGUNJUNG & TRANSISI HORIZON GLOW -->
+      <svg class="home-footer-sprite" width="0" height="0" aria-hidden="true" focusable="false">
+        <symbol id="acc-i-phone" viewBox="0 0 24 24">
+          <path
+            d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z" />
+        </symbol>
+        <symbol id="acc-i-mail" viewBox="0 0 24 24">
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <path d="m3 7 9 6 9-6" />
+        </symbol>
+        <symbol id="acc-i-instagram" viewBox="0 0 24 24">
+          <rect x="2" y="2" width="20" height="20" rx="5" />
+          <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+          <path d="M17.5 6.5h.01" />
+        </symbol>
+        <symbol id="acc-i-map" viewBox="0 0 24 24">
+          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+          <circle cx="12" cy="10" r="3" />
+        </symbol>
+      </svg>
+
+      <div class="home-footer-band-wrap">
+        <section id="homeSaranSection" class="home-saran-section" aria-labelledby="saranTitle">
+          <div class="home-saran-inner">
+            <h2 id="saranTitle" class="home-saran-title">Kotak saran</h2>
+            <p class="home-saran-intro">Punya masukan untuk ACC Al-Fayyadh Champions Cup 2026? Tulis di sini, tanpa
+              perlu login.</p>
+
+            <form id="saranForm" class="saran-form" novalidate>
+              <div class="saran-field">
+                <label for="saranKategori">Tentang apa?</label>
+                <select id="saranKategori" name="kategori" required>
+                  <option value="" selected disabled>Pilih kategori</option>
+                  <option value="Jadwal dan pertandingan">Jadwal dan pertandingan</option>
+                  <option value="Wasit dan peraturan">Wasit dan peraturan</option>
+                  <option value="Lapangan dan fasilitas">Lapangan dan fasilitas</option>
+                  <option value="Panitia dan pelayanan">Panitia dan pelayanan</option>
+                  <option value="Lainnya">Lainnya</option>
+                </select>
+              </div>
+
+              <div class="saran-field">
+                <label for="saranPesan">Saran kamu</label>
+                <textarea id="saranPesan" name="pesan" required minlength="10" maxlength="500"
+                  aria-describedby="saranPesanHint"
+                  placeholder="Tulis masukan spesifik untuk perbaikan turnamen..."></textarea>
+                <p class="saran-hint" id="saranPesanHint">10 sampai 500 karakter. Tulis spesifik supaya mudah
+                  ditindaklanjuti.</p>
+              </div>
+
+              <div class="saran-field">
+                <label for="saranNama">Nama <span class="saran-opt">(boleh dikosongkan)</span></label>
+                <input id="saranNama" name="nama" type="text" maxlength="60" autocomplete="name"
+                  placeholder="Misalnya: Suporter SMPN 1">
+              </div>
+
+              <!-- Jebakan bot (honeypot): manusia tidak melihatnya. Jika terisi, abaikan pengiriman. -->
+              <div class="saran-hp" aria-hidden="true">
+                <label>Jangan diisi <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+              </div>
+
+              <div class="saran-actions-row">
+                <button class="saran-submit-btn" type="submit">Kirim saran</button>
+              </div>
+              <p class="saran-status" id="saranStatus" role="status" aria-live="polite"></p>
+              <p class="saran-hint saran-privacy-hint">Saran hanya dibaca panitia dan tidak ditampilkan di situs.</p>
+            </form>
+          </div>
+        </section>
+
+        <!-- HOME FOOTER (DAPAT DIEDIT PANITIA) -->
+        <footer id="homeFooterSection" class="home-footer-section" role="contentinfo"
+          aria-label="Informasi turnamen dan navigasi akhir ACC 2026">
+          <div id="homeFooterContent" class="home-footer-shell">
+            <!-- Rendered dynamically by app.renderHomeFooter() -->
+          </div>
+        </footer>
+      </div>
 
     </section>
 
@@ -2170,6 +2242,11 @@
               onclick="document.getElementById('adminDashboardModal').classList.remove('active'); admin.openFooterEditorModal();">
               📝 Edit Footer Beranda
             </button>
+            <button type="button" class="btn btn-outline btn-sm"
+              onclick="document.getElementById('adminDashboardModal').classList.remove('active'); admin.openSuggestionsModal();"
+              style="border-color: rgba(245, 158, 11, 0.45); color: #fbbf24;">
+              💬 Kotak Saran Masuk
+            </button>
             <button type="button" id="btnMigrateBase64Storage" class="btn btn-outline btn-sm"
               onclick="admin.migrateBase64ImagesToStorage()"
               style="border-color: #0ea5e9; color: #0ea5e9; font-weight: 700;">
@@ -3478,15 +3555,20 @@
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label for="footerInstagramInput" class="form-label">Media Sosial (opsional)</label>
+              <label for="footerInstagramInput" class="form-label">Instagram Resmi (opsional)</label>
               <input type="text" id="footerInstagramInput" class="form-input" maxlength="100"
                 placeholder="@accfutsal.official">
             </div>
             <div class="form-group">
-              <label for="footerExtraNoteInput" class="form-label">Catatan Tambahan (opsional)</label>
-              <input type="text" id="footerExtraNoteInput" class="form-input" maxlength="180"
-                placeholder="Portal Resmi Live Score, Klasemen &amp; Bagan">
+              <label for="footerEmailInput" class="form-label">Email Panitia (opsional)</label>
+              <input type="email" id="footerEmailInput" class="form-input" maxlength="120"
+                placeholder="panitia@accfutsal.id">
             </div>
+          </div>
+          <div class="form-group">
+            <label for="footerExtraNoteInput" class="form-label">Catatan Tambahan (opsional)</label>
+            <input type="text" id="footerExtraNoteInput" class="form-input" maxlength="180"
+              placeholder="Portal resmi jadwal pertandingan, klasemen grup, bagan gugur, dan peraturan.">
           </div>
           <div class="form-group" style="margin-bottom: 0;">
             <label for="footerCopyrightInput" class="form-label">Teks Copyright Bawah *</label>
@@ -3509,6 +3591,34 @@
     </div>
   </div>
 
+  <!-- MODAL KOTAK SARAN MASUK (PANITIA ONLY) -->
+  <div id="adminSuggestionsModal" class="modal-overlay">
+    <div class="modal-box" style="max-width: 680px;">
+      <div class="modal-header">
+        <h3 class="modal-title">💬 Kotak Saran Pengunjung</h3>
+        <button type="button" class="modal-close" onclick="admin.closeSuggestionsModal()">&times;</button>
+      </div>
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+          <span id="suggestionsSummaryText" style="font-size: 0.84rem; color: var(--text-muted);">
+            Saran pengunjung bersifat privat dan hanya tampil untuk panitia terautentikasi.
+          </span>
+          <button type="button" class="btn btn-outline btn-sm" onclick="admin.loadSuggestions()">
+            🔄 Muat Ulang
+          </button>
+        </div>
+        <div id="adminSuggestionsList"
+          style="display: flex; flex-direction: column; gap: 10px; max-height: 55vh; overflow-y: auto;">
+          <p style="font-size: 0.85rem; color: var(--text-muted);">Memuat saran...</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline btn-modal-close"
+          onclick="admin.closeSuggestionsModal()">Tutup</button>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="appToast" class="toast"></div>
 
@@ -3516,10 +3626,11 @@
   <script defer src="/vendor/supabase-js-2.119.2.min.js"
     integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u"
     crossorigin="anonymous"></script>
-  <script defer src="/js/security.js?v=20261129_v99"></script>
-  <script defer src="/js/supabase-client.js?v=20261129_v99"></script>
-  <script defer src="/js/data.js?v=20261129_v99"></script>
-  <script defer src="/js/app.js?v=20261129_v99"></script>
+  <script defer src="/js/security.js?v=20261129_v100"></script>
+  <script defer src="/js/supabase-client.js?v=20261129_v100"></script>
+  <script defer src="/js/data.js?v=20261129_v100"></script>
+  <script defer src="/js/app.js?v=20261129_v100"></script>
+  <script defer src="/js/saran.js?v=20261129_v100"></script>
 
   <!-- Auto-Cleaner for PWA Caches & Stale Registrations -->
   <script>
