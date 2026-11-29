@@ -387,6 +387,40 @@ async function run() {
     assert(savedFooterRow, 'Perubahan footer Panitia dikirim ke endpoint tournament_config Supabase');
     console.log('✓ Admin login & save flow verified cleanly');
 
+    // TEST 7: Mobile Quick Score Modal Tabs Visibility (Skor, Catatan Gol, Kartu, Foul)
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.evaluate(() => window.admin.openQuickScore('QF1_SMP'));
+    await page.waitForSelector('#quickScoreModal.active', { timeout: 6000 });
+    const qsMetrics = await page.evaluate(() => {
+      const headerRect = document.querySelector('#quickScoreModal .modal-header').getBoundingClientRect();
+      const navRect = document.querySelector('#quickScoreModal .qs-tabs-nav').getBoundingClientRect();
+      const bodyRect = document.querySelector('#quickScoreModal .modal-body').getBoundingClientRect();
+      const btns = ['score', 'goal', 'card', 'foul'].map(k => {
+        const b = document.getElementById('qsTabBtn_' + k);
+        const r = b.getBoundingClientRect();
+        return { key: k, height: Math.round(r.height), width: Math.round(r.width), top: Math.round(r.top), bottom: Math.round(r.bottom) };
+      });
+      return {
+        headerBottom: Math.round(headerRect.bottom),
+        navTop: Math.round(navRect.top),
+        navHeight: Math.round(navRect.height),
+        navBottom: Math.round(navRect.bottom),
+        bodyTop: Math.round(bodyRect.top),
+        btns
+      };
+    });
+    assert(qsMetrics.navHeight >= 44, `Tab bar Quick Score harus penuh >= 44px, bukan terjepit (${qsMetrics.navHeight}px)`);
+    assert(qsMetrics.navTop >= qsMetrics.headerBottom - 2, 'Tab bar berada bersih di bawah modal header');
+    assert(qsMetrics.navBottom <= qsMetrics.bodyTop + 2, 'Tab bar tidak tertutup area scroll modal body');
+    for (const b of qsMetrics.btns) {
+      assert(b.height >= 32, `Tombol tab ${b.key} harus penuh >= 32px (${b.height}px)`);
+    }
+    await page.click('#qsTabBtn_card');
+    await page.waitForFunction(() => document.getElementById('qsPanel_card').style.display === 'block');
+    await page.click('#qsTabBtn_foul');
+    await page.waitForFunction(() => document.getElementById('qsPanel_foul').style.display === 'block');
+    console.log('✓ Mobile Quick Score tabs (Skor, Gol, Kartu, Foul) unclipped & interactive');
+
     assert.equal(pageErrors.length, 0, `Ditemukan pageerror tak tertangani: ${pageErrors.join(' | ')}`);
     console.log('ALL_E2E_SMOKE_TESTS_PASSED');
   } finally {

@@ -12,7 +12,7 @@
 
   <!-- Preload Critical Stylesheets & Hero Emblem for Instant LCP -->
   <link rel="preload" as="style" href="/css/styles.css?v=20261128_v88">
-  <link rel="preload" as="style" href="/css/acc-midnight-theme.css?v=20261129_v103">
+  <link rel="preload" as="style" href="/css/acc-midnight-theme.css?v=20261129_v106">
   <link rel="preload" as="image" href="/assets/acc_logo.webp" type="image/webp" fetchpriority="high">
 
   <!-- Preconnect Candidates for Lightning LCP -->
@@ -365,7 +365,7 @@
 
   <!-- Core Stylesheets (Loaded Synchronously for 100% Smooth, Glitch-Free Rendering) -->
   <link rel="stylesheet" href="/css/styles.css?v=20261128_v88">
-  <link rel="stylesheet" href="/css/acc-midnight-theme.css?v=20261129_v103">
+  <link rel="stylesheet" href="/css/acc-midnight-theme.css?v=20261129_v106">
 </head>
 
 <body class="snap-scroll-active">
@@ -1551,19 +1551,18 @@
         </div>
       </div>
       <form id="quickScoreForm">
-        <div class="modal-body" style="max-height: calc(88vh - 120px); overflow-y: auto;">
-          <!-- SUB-NAVIGATION BAR UNTUK KONTROL MEJA PERTANDINGAN -->
-          <div class="qs-tabs-nav"
-            style="display: flex; gap: 4px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; border-bottom: 1px solid var(--border-color); -webkit-overflow-scrolling: touch;">
-            <button type="button" class="qs-tab-btn active" id="qsTabBtn_score"
-              onclick="admin.switchQuickScoreTab('score')">⏱️ Skor &amp; Laga</button>
-            <button type="button" class="qs-tab-btn" id="qsTabBtn_goal" onclick="admin.switchQuickScoreTab('goal')">⚽
-              Catatan Gol</button>
-            <button type="button" class="qs-tab-btn" id="qsTabBtn_card" onclick="admin.switchQuickScoreTab('card')">🟨🟥
-              Kartu</button>
-            <button type="button" class="qs-tab-btn" id="qsTabBtn_foul" onclick="admin.switchQuickScoreTab('foul')">⚠️
-              Foul</button>
-          </div>
+        <!-- SUB-NAVIGATION BAR UNTUK KONTROL MEJA PERTANDINGAN (PINNED DI ATAS BODY AGAR TIDAK PERNAH TERTUTUP) -->
+        <div class="qs-tabs-nav">
+          <button type="button" class="qs-tab-btn active" id="qsTabBtn_score"
+            onclick="admin.switchQuickScoreTab('score')">⏱️ Skor &amp; Laga</button>
+          <button type="button" class="qs-tab-btn" id="qsTabBtn_goal" onclick="admin.switchQuickScoreTab('goal')">⚽
+            Catatan Gol</button>
+          <button type="button" class="qs-tab-btn" id="qsTabBtn_card" onclick="admin.switchQuickScoreTab('card')">🟨🟥
+            Kartu</button>
+          <button type="button" class="qs-tab-btn" id="qsTabBtn_foul" onclick="admin.switchQuickScoreTab('foul')">⚠️
+            Foul</button>
+        </div>
+        <div class="modal-body">
 
           <!-- TAB 1: SKOR & STATUS LAGA -->
           <div id="qsPanel_score" class="qs-tab-panel">

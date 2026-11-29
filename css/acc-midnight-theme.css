@@ -5960,18 +5960,44 @@ body.mobile-menu-active .mobile-menu-content {
 /* ============================================================================
    14. QUICK SCORE MODAL 6-TABS NAV & PANELS
    ============================================================================ */
+#quickScoreModal .modal-box {
+  overflow: hidden !important;
+}
+
+#quickScoreForm {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+#quickScoreModal .modal-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
 .qs-tabs-nav {
   display: flex !important;
+  align-items: center !important;
+  flex-shrink: 0 !important;
   gap: 6px !important;
   overflow-x: auto !important;
-  padding-bottom: 8px !important;
-  margin-bottom: 12px !important;
-  border-bottom: 1px solid var(--border-color) !important;
+  padding: 10px 14px !important;
+  margin: 0 !important;
+  background: rgba(6, 10, 23, 0.88) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
   -webkit-overflow-scrolling: touch !important;
   scrollbar-width: thin !important;
 }
 
 .qs-tab-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  min-height: 36px !important;
   background: rgba(255, 255, 255, 0.05) !important;
   border: 1px solid var(--border-color) !important;
   border-radius: 8px !important;
