@@ -1078,16 +1078,17 @@ html.snap-scroll-active .home-slide-nav {
 }
 
 .hc-logo {
-  width: clamp(3rem, 50cqw, 6.25rem);
-  height: auto;
+  width: clamp(3.25rem, 52cqw, 6rem);
+  height: clamp(3.25rem, 52cqw, 6rem);
   aspect-ratio: 1;
   border-radius: 50%;
   object-fit: contain;
-  padding: 6%;
+  padding: 4px;
   background: #ffffff;
   border: 2px solid rgba(148, 163, 184, 0.45);
   display: block;
   box-sizing: border-box;
+  flex-shrink: 0;
 }
 
 .hc-step.is-1 .hc-logo {

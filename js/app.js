@@ -5008,6 +5008,14 @@ var app = window.app = Object.assign(window.app || {}, {
         }
       });
     }
+
+    container.querySelectorAll("img.hc-logo").forEach(img => {
+      if (img.complete && img.naturalWidth > 0) {
+        this.normalizeLogoElement(img);
+      } else {
+        img.addEventListener("load", () => this.normalizeLogoElement(img), { once: true });
+      }
+    });
   },
 
   getDefaultFooterConfig() {
@@ -6909,11 +6917,27 @@ var app = window.app = Object.assign(window.app || {}, {
         ctx1.drawImage(sourceImg, 0, 0, w, h);
 
         const data = ctx1.getImageData(0, 0, w, h).data;
+        const isCornerBg = (px, py) => {
+          const i = (py * w + px) * 4;
+          return data[i + 3] <= 20 || (data[i] >= 235 && data[i + 1] >= 235 && data[i + 2] >= 235);
+        };
+        const trimWhiteBg = w >= 8 && h >= 8
+          && isCornerBg(0, 0)
+          && isCornerBg(w - 1, 0)
+          && isCornerBg(0, h - 1)
+          && isCornerBg(w - 1, h - 1);
+
         let minX = w, minY = h, maxX = -1, maxY = -1;
         for (let y = 0; y < h; y++) {
           const rowOff = y * w * 4;
           for (let x = 0; x < w; x++) {
-            if (data[rowOff + x * 4 + 3] > 15) {
+            const idx = rowOff + x * 4;
+            const a = data[idx + 3];
+            const isOpaque = a > 15;
+            const isContent = trimWhiteBg
+              ? (isOpaque && (data[idx] < 235 || data[idx + 1] < 235 || data[idx + 2] < 235))
+              : isOpaque;
+            if (isContent) {
               if (x < minX) minX = x;
               if (x > maxX) maxX = x;
               if (y < minY) minY = y;
@@ -6923,11 +6947,11 @@ var app = window.app = Object.assign(window.app || {}, {
         }
         if (maxX < minX || maxY < minY) return null;
 
-        // Jika sudah simetris dan hampir penuh tanpa margin transparan berlebih, biarkan
         const cropW = maxX - minX + 1;
         const cropH = maxY - minY + 1;
+        if (cropW < w * 0.25 || cropH < h * 0.25) return null;
         const outSize = 144;
-        const innerTarget = 132;
+        const innerTarget = 136;
         const fitScale = innerTarget / Math.max(cropW, cropH);
         const drawW = Math.round(cropW * fitScale);
         const drawH = Math.round(cropH * fitScale);
