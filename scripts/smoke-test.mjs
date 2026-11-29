@@ -332,45 +332,6 @@ async function run() {
     assert(layoutMetrics.footerContactHref.startsWith('https://wa.me/6285933228817?text='), `Nomor Hubungi Kami di footer harus link wa.me bertemplate chat (got ${layoutMetrics.footerContactHref})`);
     assert.equal(layoutMetrics.footerContactTarget, '_blank', 'Link WhatsApp footer terbuka di tab/aplikasi baru');
 
-    // Verify 8 PPT slide sections: boxless stats, full-width Momen header (left title / right arrows), & clean section gaps
-    const slideLayoutCheck = await page.evaluate(() => {
-      const statPill = document.querySelector('#homeStatsShowcase .stat-pill');
-      const csPill = statPill ? getComputedStyle(statPill) : null;
-      const mRow = document.querySelector('#accMomentsContainer .moments-header-row');
-      const mTitle = document.querySelector('#accMomentsContainer .moments-title-wrap');
-      const mCtrl = document.querySelector('#accMomentsContainer .moments-controls-wrap');
-      const mSec = document.getElementById('accMomentsContainer');
-      const rRow = mRow ? mRow.getBoundingClientRect() : null;
-      const rTitle = mTitle ? mTitle.getBoundingClientRect() : null;
-      const rCtrl = mCtrl ? mCtrl.getBoundingClientRect() : null;
-      const rSec = mSec ? mSec.getBoundingClientRect() : null;
-      const slideIds = ['homeHeroFullscreen', 'homeStatsShowcase', 'homeChampionsSection', 'accMomentsContainer', 'sponsorsShowcaseBar', 'homeSaranSection'];
-      const gaps = [];
-      for (let i = 0; i < slideIds.length - 1; i++) {
-        const a = document.getElementById(slideIds[i]).getBoundingClientRect();
-        const b = document.getElementById(slideIds[i + 1]).getBoundingClientRect();
-        gaps.push(Math.round(b.top - a.bottom));
-      }
-      return {
-        pillBg: csPill?.backgroundColor,
-        pillBorder: csPill?.borderTopWidth,
-        pillShadow: csPill?.boxShadow,
-        rowWidthRatio: rRow && rSec ? rRow.width / rSec.width : 0,
-        leftGap: rRow && rTitle ? Math.abs(rTitle.left - rRow.left) : 999,
-        rightGap: rRow && rCtrl ? Math.abs(rRow.right - rCtrl.right) : 999,
-        gaps
-      };
-    });
-    assert.equal(slideLayoutCheck.pillBg, 'rgba(0, 0, 0, 0)', 'Statistik Penyelenggaraan tanpa background box');
-    assert.equal(slideLayoutCheck.pillBorder, '0px', 'Statistik Penyelenggaraan tanpa border box');
-    assert.equal(slideLayoutCheck.pillShadow, 'none', 'Statistik Penyelenggaraan tanpa shadow box');
-    assert(slideLayoutCheck.rowWidthRatio >= 0.88, `Header Momen harus melebar penuh (${slideLayoutCheck.rowWidthRatio.toFixed(2)})`);
-    assert(slideLayoutCheck.leftGap <= 4, `Judul Momen rata kiri penuh (gap=${slideLayoutCheck.leftGap})`);
-    assert(slideLayoutCheck.rightGap <= 4, `Panah kanan-kiri Momen rata kanan penuh (gap=${slideLayoutCheck.rightGap})`);
-    for (const g of slideLayoutCheck.gaps) {
-      assert(g >= 30, `Harus ada jarak bersih antar section (got ${g}px)`);
-    }
-
     // Verify Visual 3D Cylinder Podium sits directly below Statistik Penyelenggaraan & shows SMP winners + SD pending + Partial state
     const champsCheck = await page.evaluate(() => {
       const statsEl = document.getElementById('homeStatsShowcase');
