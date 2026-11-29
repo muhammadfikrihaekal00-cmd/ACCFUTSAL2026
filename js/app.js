@@ -3615,7 +3615,9 @@ var app = window.app = Object.assign(window.app || {}, {
         const targetId = dot.dataset.target;
         const targetEl = document.getElementById(targetId);
         if (targetEl) {
-          targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+          if (!(window.HomeMotion && window.HomeMotion.scrollTo(targetEl))) {
+            targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
           this.updateActiveSlideNav(targetId);
         }
       });
@@ -3625,7 +3627,9 @@ var app = window.app = Object.assign(window.app || {}, {
   scrollPastHero() {
     const target = document.getElementById("homeStatsShowcase");
     if (target) {
-      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (!(window.HomeMotion && window.HomeMotion.scrollTo(target))) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
     }
   },
 
@@ -4753,6 +4757,10 @@ var app = window.app = Object.assign(window.app || {}, {
       const isHomeTab = tabId === "home";
       document.documentElement.classList.toggle("snap-scroll-active", isHomeTab);
       document.body.classList.toggle("snap-scroll-active", isHomeTab);
+      if (window.HomeMotion) {
+        if (isHomeTab) window.HomeMotion.enter();
+        else window.HomeMotion.leave();
+      }
       document.body.classList.toggle("has-home-footer", isHomeTab);
       const homeFooterEl = document.getElementById("homeFooterSection");
       if (homeFooterEl) {
@@ -4767,7 +4775,7 @@ var app = window.app = Object.assign(window.app || {}, {
       if (headerEl) headerEl.classList.remove("header-hidden");
 
       // Instant scroll to top without forcing synchronous layout reflow
-      window.scrollTo(0, 0);
+      if (!(window.HomeMotion && window.HomeMotion.scrollTop())) window.scrollTo(0, 0);
     } catch (err) {
       console.error("switchTab error:", err);
     }

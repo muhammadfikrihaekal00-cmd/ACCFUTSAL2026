@@ -9122,3 +9122,19 @@ body.has-home-footer main.container {
     background: rgba(15, 23, 42, 0.92) !important;
   }
 }
+
+/* Beranda: Lenis tidak mendukung CSS scroll-snap, jadi snap dimatikan selama Lenis aktif */
+html.home-lenis,
+html.home-lenis body {
+  scroll-behavior: auto !important;
+}
+
+html.snap-scroll-active.home-lenis,
+html.home-lenis body.snap-scroll-active {
+  scroll-snap-type: none !important;
+}
+
+/* Angka statistik tidak "bergoyang" saat count-up */
+#homeStatsShowcase .stat-val {
+  font-variant-numeric: tabular-nums;
+}
