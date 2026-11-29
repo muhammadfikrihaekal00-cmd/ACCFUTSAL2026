@@ -9138,3 +9138,22 @@ html.home-lenis body.snap-scroll-active {
 #homeStatsShowcase .stat-val {
   font-variant-numeric: tabular-nums;
 }
+
+/* Header Momen Laga penuh selebar container: judul di kiri, tombol & panah di kanan */
+#accMomentsContainer .moments-header-row {
+  width: 100% !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+
+#accMomentsContainer .moments-controls-wrap {
+  margin-left: auto !important;
+}
+
+@media (max-width: 768px) {
+  #accMomentsContainer .moments-header-row {
+    align-items: center !important;
+  }
+}
