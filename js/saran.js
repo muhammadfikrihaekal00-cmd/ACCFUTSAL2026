@@ -1,9 +1,139 @@
-// js/saran.js - Pengiriman Kotak Saran Pengunjung ACC 2026 (CSP-safe external handler)
+// js/saran.js - Kotak Saran Pengunjung ACC 2026 & Notifikasi Penawaran Awal
 (function (window, document) {
   'use strict';
 
   var COOLDOWN_MS = 60000;
   var STORAGE_KEY = 'acc_saran_last';
+  var PROMPT_DISMISSED_KEY = 'acc_saran_prompt_dismissed';
+
+  function dismissPromo(persistSession) {
+    var notif = document.getElementById('saranPromoNotif');
+    if (notif) {
+      notif.classList.remove('is-visible');
+      window.setTimeout(function () {
+        if (!notif.classList.contains('is-visible')) {
+          notif.hidden = true;
+        }
+      }, 280);
+    }
+    if (persistSession) {
+      try {
+        sessionStorage.setItem(PROMPT_DISMISSED_KEY, '1');
+      } catch (_) { }
+    }
+  }
+
+  function jumpToSuggestionBox() {
+    dismissPromo(true);
+
+    if (window.app && window.app.currentTab !== 'home' && typeof window.app.switchTab === 'function') {
+      window.app.switchTab('home');
+    }
+
+    var performScroll = function () {
+      var target = document.getElementById('homeSaranSection');
+      if (!target) return;
+      var reduceMotion = false;
+      try {
+        reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      } catch (_) { }
+
+      if (typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+      }
+      target.classList.add('is-highlighted');
+      window.setTimeout(function () {
+        target.classList.remove('is-highlighted');
+      }, 1800);
+
+      var focusTarget = document.getElementById('saranKategori') || document.getElementById('saranPesan');
+      if (focusTarget && typeof focusTarget.focus === 'function') {
+        try {
+          focusTarget.focus({ preventScroll: true });
+        } catch (_) {
+          focusTarget.focus();
+        }
+      }
+    };
+
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(function () {
+        window.setTimeout(performScroll, 60);
+      });
+    } else {
+      window.setTimeout(performScroll, 60);
+    }
+  }
+
+  function initSuggestionPromo() {
+    var notif = document.getElementById('saranPromoNotif');
+    if (!notif || notif.dataset.promoBound === '1') return;
+    notif.dataset.promoBound = '1';
+
+    var jumpBtn = document.getElementById('saranPromoJumpBtn');
+    var closeBtn = document.getElementById('saranPromoCloseBtn');
+
+    if (jumpBtn) {
+      jumpBtn.addEventListener('click', jumpToSuggestionBox);
+    }
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function () {
+        dismissPromo(true);
+      });
+    }
+
+    // Jika kotak saran sudah muncul di layar pengguna, tutup notif penawaran otomatis
+    var saranEl = document.getElementById('homeSaranSection');
+    if (saranEl && typeof window.IntersectionObserver === 'function') {
+      try {
+        var io = new window.IntersectionObserver(function (entries) {
+          for (var i = 0; i < entries.length; i++) {
+            if (entries[i].isIntersecting) {
+              dismissPromo(true);
+              io.disconnect();
+              break;
+            }
+          }
+        }, { threshold: 0.2 });
+        io.observe(saranEl);
+      } catch (_) { }
+    }
+
+    var alreadyDismissed = false;
+    try {
+      alreadyDismissed = sessionStorage.getItem(PROMPT_DISMISSED_KEY) === '1';
+    } catch (_) { }
+    if (alreadyDismissed) return;
+
+    // Tampilkan penawaran dengan jeda halus setelah aplikasi / tautan baru dibuka
+    window.setTimeout(function () {
+      var stillDismissed = false;
+      try {
+        stillDismissed = sessionStorage.getItem(PROMPT_DISMISSED_KEY) === '1';
+      } catch (_) { }
+      if (stillDismissed) return;
+
+      // Jangan mengganggu bila modal editor / detail sedang terbuka
+      if (document.querySelector && document.querySelector('.modal-overlay.active')) return;
+
+      notif.hidden = false;
+      var showNow = function () {
+        notif.classList.add('is-visible');
+      };
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(showNow);
+      } else {
+        showNow();
+      }
+
+      // Auto-hide sopan setelah 18 detik jika tidak disentuh
+      window.setTimeout(function () {
+        if (notif.classList.contains('is-visible')) {
+          dismissPromo(false);
+        }
+      }, 18000);
+    }, 1200);
+  }
 
   function initSuggestionForm() {
     var form = document.getElementById('saranForm');
@@ -87,16 +217,23 @@
         localStorage.setItem(STORAGE_KEY, String(Date.now()));
       } catch (_) { }
 
+      dismissPromo(true);
       say('ok', 'Terima kasih, saranmu sudah terkirim.');
       form.reset();
     });
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initSuggestionForm);
-  } else {
+  function bootSaran() {
     initSuggestionForm();
+    initSuggestionPromo();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootSaran);
+  } else {
+    bootSaran();
   }
 
   window.ACC_InitSuggestionForm = initSuggestionForm;
+  window.ACC_JumpToSuggestionBox = jumpToSuggestionBox;
 })(window, document);

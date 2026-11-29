@@ -12,7 +12,7 @@
 
   <!-- Preload Critical Stylesheets & Hero Emblem for Instant LCP -->
   <link rel="preload" as="style" href="/css/styles.css?v=20261128_v88">
-  <link rel="preload" as="style" href="/css/acc-midnight-theme.css?v=20261129_v101">
+  <link rel="preload" as="style" href="/css/acc-midnight-theme.css?v=20261129_v103">
   <link rel="preload" as="image" href="/assets/acc_logo.webp" type="image/webp" fetchpriority="high">
 
   <!-- Preconnect Candidates for Lightning LCP -->
@@ -365,7 +365,7 @@
 
   <!-- Core Stylesheets (Loaded Synchronously for 100% Smooth, Glitch-Free Rendering) -->
   <link rel="stylesheet" href="/css/styles.css?v=20261128_v88">
-  <link rel="stylesheet" href="/css/acc-midnight-theme.css?v=20261129_v101">
+  <link rel="stylesheet" href="/css/acc-midnight-theme.css?v=20261129_v103">
 </head>
 
 <body class="snap-scroll-active">
@@ -3614,6 +3614,20 @@
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="appToast" class="toast"></div>
 
+  <!-- NOTIFIKASI PENAWARAN KOTAK SARAN (SAAT LINK / APLIKASI BARU DIBUKA) -->
+  <aside id="saranPromoNotif" class="saran-promo-notif" role="region"
+    aria-label="Penawaran mengisi kotak saran" hidden>
+    <button type="button" id="saranPromoJumpBtn" class="saran-promo-body">
+      <span class="saran-promo-icon" aria-hidden="true">💬</span>
+      <span class="saran-promo-text">
+        <strong class="saran-promo-title">Punya masukan untuk ACC 2026?</strong>
+        <span class="saran-promo-sub">Ketuk di sini untuk mengisi Kotak Saran</span>
+      </span>
+    </button>
+    <button type="button" id="saranPromoCloseBtn" class="saran-promo-close"
+      aria-label="Tutup notifikasi kotak saran" title="Tutup">&times;</button>
+  </aside>
+
   <!-- SUPABASE & CORE CLIENT MODULES (Pinned Local Vendor + Deferred Non-blocking First Paint) -->
   <script defer src="/vendor/supabase-js-2.119.2.min.js"
     integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u"
@@ -3622,7 +3636,7 @@
   <script defer src="/js/supabase-client.js?v=20261129_v100"></script>
   <script defer src="/js/data.js?v=20261129_v100"></script>
   <script defer src="/js/app.js?v=20261129_v102"></script>
-  <script defer src="/js/saran.js?v=20261129_v101"></script>
+  <script defer src="/js/saran.js?v=20261129_v103"></script>
 
   <!-- Auto-Cleaner for PWA Caches & Stale Registrations -->
   <script>
