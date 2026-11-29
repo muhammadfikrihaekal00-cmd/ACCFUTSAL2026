@@ -4971,7 +4971,7 @@ var app = window.app = Object.assign(window.app || {}, {
     };
 
     const slots = [
-      { rank: 1, hiddenLabel: "Juara 1: ", imgSize: 120, team: summary.champTeam },
+      { rank: 1, hiddenLabel: "Juara 1: ", imgSize: 96, team: summary.champTeam },
       { rank: 2, hiddenLabel: "Juara 2: ", imgSize: 96, team: summary.runnerUpTeam },
       { rank: 3, hiddenLabel: "Juara 3: ", imgSize: 96, team: summary.thirdTeam }
     ];

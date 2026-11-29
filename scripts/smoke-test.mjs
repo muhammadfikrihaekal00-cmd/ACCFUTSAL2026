@@ -371,8 +371,10 @@ async function run() {
     assert.equal(champsCheck.hasLaurelUse, true, 'Pilar Juara 1 memiliki simbol daun salam SVG sprite (#acc-laurel)');
     assert.equal(champsCheck.isPending, false, 'Kategori SMP sudah memiliki juara');
     assert(champsCheck.smpText.includes('SMPN 1 Maros') && champsCheck.smpText.includes('SMPN 2 Turikale') && champsCheck.smpText.includes('SMPN 3 Mandai'), 'Juara 1, 2, dan 3 SMP tampil lengkap pada podium');
+    assert.equal(champsCheck.logos.length, 3, 'Harus ada 3 logo pada podium');
     for (const lg of champsCheck.logos) {
       assert(Math.abs(lg.w - lg.h) <= 1, `Logo podium harus bulat 1:1 (got ${lg.w}x${lg.h})`);
+      assert(Math.abs(lg.w - champsCheck.logos[0].w) <= 1, `Ukuran semua logo podium harus seragam di desktop (${lg.w} vs ${champsCheck.logos[0].w})`);
     }
     assert(champsCheck.nodeCount <= 45, `Jumlah node DOM section Podium harus ringan (got ${champsCheck.nodeCount})`);
     assert(champsCheck.padTop >= 50 && champsCheck.padBottom >= 50, `Padding vertikal antar section harus lega (got top=${champsCheck.padTop}, bottom=${champsCheck.padBottom})`);
@@ -425,6 +427,7 @@ async function run() {
     assert(mobilePodiumCheck.x2 < mobilePodiumCheck.x1 && mobilePodiumCheck.x1 < mobilePodiumCheck.x3, 'Di mobile 360px urutan visual tetap 2-1-3 sejajar');
     for (const lg of mobilePodiumCheck.logos) {
       assert(Math.abs(lg.w - lg.h) <= 1, `Logo podium mobile 360px tetap bulat 1:1 (got ${lg.w}x${lg.h})`);
+      assert(Math.abs(lg.w - mobilePodiumCheck.logos[0].w) <= 1, `Ukuran semua logo podium mobile 360px harus seragam (${lg.w} vs ${mobilePodiumCheck.logos[0].w})`);
     }
     await page.setViewportSize({ width: 1280, height: 800 });
 
