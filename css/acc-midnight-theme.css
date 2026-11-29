@@ -1081,24 +1081,25 @@ html.snap-scroll-active .home-slide-nav {
   width: clamp(3.25rem, 52cqw, 6rem);
   height: clamp(3.25rem, 52cqw, 6rem);
   aspect-ratio: 1;
-  border-radius: 50%;
+  border-radius: 0;
   object-fit: contain;
-  padding: 4px;
-  background: #ffffff;
-  border: 2px solid rgba(148, 163, 184, 0.45);
+  padding: 0;
+  background: transparent;
+  border: 0;
   display: block;
   box-sizing: border-box;
   flex-shrink: 0;
 }
 
-.hc-step.is-1 .hc-logo {
-  border-color: #f2b705;
+img.hc-logo.is-stroke-fallback {
+  filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.92)) drop-shadow(0 0 4px rgba(248, 250, 252, 0.38));
 }
 
 .hc-logo-initials {
   display: grid;
   place-items: center;
-  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
   color: #ffffff;
   font-weight: 800;
   font-size: clamp(1rem, 22cqw, 2rem);
@@ -1107,10 +1108,9 @@ html.snap-scroll-active .home-slide-nav {
 .hc-logo-empty {
   display: grid;
   place-items: center;
-  padding: 0;
+  border-radius: 50%;
   background: rgba(23, 20, 42, 0.72);
-  border-style: dashed;
-  border-color: rgba(148, 163, 184, 0.48);
+  border: 1.5px dashed rgba(148, 163, 184, 0.48);
   color: #94a3b8;
   font-weight: 700;
   font-size: 1.25rem;

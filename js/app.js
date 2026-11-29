@@ -6883,17 +6883,22 @@ var app = window.app = Object.assign(window.app || {}, {
     return { matchedTeam, matchedPlayers };
   },
 
-  normalizeLogoElement(imgEl) {
+  normalizeLogoElement(imgEl, options = {}) {
     if (!imgEl || imgEl.dataset.logoNormalized === "1") return;
     const src = imgEl.getAttribute("src") || imgEl.src;
     if (!src) return;
 
+    const addStroke = Boolean(options.strokeOutline || imgEl.classList.contains("hc-logo"));
+    const cacheKey = addStroke ? `${src}|podium-stroke` : src;
+
     if (!this._normalizedLogoCache) this._normalizedLogoCache = new Map();
-    if (this._normalizedLogoCache.has(src)) {
-      const cached = this._normalizedLogoCache.get(src);
+    if (this._normalizedLogoCache.has(cacheKey)) {
+      const cached = this._normalizedLogoCache.get(cacheKey);
       if (cached && cached !== src) {
         imgEl.dataset.logoNormalized = "1";
         imgEl.src = cached;
+      } else if (!cached && addStroke) {
+        imgEl.classList.add("is-stroke-fallback");
       }
       return;
     }
@@ -6904,7 +6909,7 @@ var app = window.app = Object.assign(window.app || {}, {
         const nh = sourceImg.naturalHeight || 0;
         if (nw < 8 || nh < 8) return null;
 
-        const maxDim = 160;
+        const maxDim = addStroke ? 256 : 160;
         const scale = Math.min(1, maxDim / Math.max(nw, nh));
         const w = Math.max(1, Math.round(nw * scale));
         const h = Math.max(1, Math.round(nh * scale));
@@ -6916,16 +6921,57 @@ var app = window.app = Object.assign(window.app || {}, {
         if (!ctx1) return null;
         ctx1.drawImage(sourceImg, 0, 0, w, h);
 
-        const data = ctx1.getImageData(0, 0, w, h).data;
+        const imgData = ctx1.getImageData(0, 0, w, h);
+        const data = imgData.data;
         const isCornerBg = (px, py) => {
           const i = (py * w + px) * 4;
-          return data[i + 3] <= 20 || (data[i] >= 235 && data[i + 1] >= 235 && data[i + 2] >= 235);
+          return data[i + 3] <= 20 || (data[i] >= 228 && data[i + 1] >= 228 && data[i + 2] >= 228);
         };
         const trimWhiteBg = w >= 8 && h >= 8
           && isCornerBg(0, 0)
           && isCornerBg(w - 1, 0)
           && isCornerBg(0, h - 1)
           && isCornerBg(w - 1, h - 1);
+
+        // Bila mode podium bebas-bingkai & sudut gambar berwarna putih, lakukan flood-fill dari tepi luar agar background kotak jadi transparan
+        let workCanvas = sourceImg;
+
+        if (addStroke && trimWhiteBg) {
+          const visited = new Uint8Array(w * h);
+          const queue = [];
+          const isBgPx = (idx) => {
+            const o = idx * 4;
+            return data[o + 3] <= 20 || (data[o] >= 228 && data[o + 1] >= 228 && data[o + 2] >= 228);
+          };
+          for (let x = 0; x < w; x++) {
+            if (isBgPx(x)) { visited[x] = 1; queue.push(x); }
+            const bot = (h - 1) * w + x;
+            if (isBgPx(bot) && !visited[bot]) { visited[bot] = 1; queue.push(bot); }
+          }
+          for (let y = 0; y < h; y++) {
+            const left = y * w;
+            const right = y * w + (w - 1);
+            if (isBgPx(left) && !visited[left]) { visited[left] = 1; queue.push(left); }
+            if (isBgPx(right) && !visited[right]) { visited[right] = 1; queue.push(right); }
+          }
+          let head = 0;
+          while (head < queue.length) {
+            const cur = queue[head++];
+            const cx = cur % w;
+            const cy = (cur - cx) / w;
+            if (cx > 0 && !visited[cur - 1] && isBgPx(cur - 1)) { visited[cur - 1] = 1; queue.push(cur - 1); }
+            if (cx + 1 < w && !visited[cur + 1] && isBgPx(cur + 1)) { visited[cur + 1] = 1; queue.push(cur + 1); }
+            if (cy > 0 && !visited[cur - w] && isBgPx(cur - w)) { visited[cur - w] = 1; queue.push(cur - w); }
+            if (cy + 1 < h && !visited[cur + w] && isBgPx(cur + w)) { visited[cur + w] = 1; queue.push(cur + w); }
+          }
+          if (queue.length > 0 && queue.length < w * h * 0.9) {
+            for (let i = 0; i < queue.length; i++) {
+              data[queue[i] * 4 + 3] = 0;
+            }
+            ctx1.putImageData(imgData, 0, 0);
+            workCanvas = c1;
+          }
+        }
 
         let minX = w, minY = h, maxX = -1, maxY = -1;
         for (let y = 0; y < h; y++) {
@@ -6935,7 +6981,7 @@ var app = window.app = Object.assign(window.app || {}, {
             const a = data[idx + 3];
             const isOpaque = a > 15;
             const isContent = trimWhiteBg
-              ? (isOpaque && (data[idx] < 235 || data[idx + 1] < 235 || data[idx + 2] < 235))
+              ? (isOpaque && (data[idx] < 228 || data[idx + 1] < 228 || data[idx + 2] < 228))
               : isOpaque;
             if (isContent) {
               if (x < minX) minX = x;
@@ -6951,7 +6997,7 @@ var app = window.app = Object.assign(window.app || {}, {
         const cropH = maxY - minY + 1;
         if (cropW < w * 0.25 || cropH < h * 0.25) return null;
         const outSize = 144;
-        const innerTarget = 136;
+        const innerTarget = addStroke ? 130 : 136;
         const fitScale = innerTarget / Math.max(cropW, cropH);
         const drawW = Math.round(cropW * fitScale);
         const drawH = Math.round(cropH * fitScale);
@@ -6966,12 +7012,56 @@ var app = window.app = Object.assign(window.app || {}, {
         ctx2.imageSmoothingEnabled = true;
         ctx2.imageSmoothingQuality = "high";
 
-        const sx = (minX / w) * nw;
-        const sy = (minY / h) * nh;
-        const sw = (cropW / w) * nw;
-        const sh = (cropH / h) * nh;
-        ctx2.drawImage(sourceImg, sx, sy, sw, sh, dx, dy, drawW, drawH);
+        const sx = workCanvas === c1 ? minX : (minX / w) * nw;
+        const sy = workCanvas === c1 ? minY : (minY / h) * nh;
+        const sw = workCanvas === c1 ? cropW : (cropW / w) * nw;
+        const sh = workCanvas === c1 ? cropH : (cropH / h) * nh;
 
+        if (addStroke) {
+          // Buat siluet terang untuk stroke luar agar logo gelap tetap kontras tanpa bingkai
+          const fgCanvas = document.createElement("canvas");
+          fgCanvas.width = drawW;
+          fgCanvas.height = drawH;
+          const fgCtx = fgCanvas.getContext("2d");
+          if (fgCtx) {
+            fgCtx.imageSmoothingEnabled = true;
+            fgCtx.imageSmoothingQuality = "high";
+            fgCtx.drawImage(workCanvas, sx, sy, sw, sh, 0, 0, drawW, drawH);
+
+            const maskCanvas = document.createElement("canvas");
+            maskCanvas.width = drawW;
+            maskCanvas.height = drawH;
+            const maskCtx = maskCanvas.getContext("2d");
+            if (maskCtx) {
+              maskCtx.drawImage(fgCanvas, 0, 0);
+              maskCtx.globalCompositeOperation = "source-in";
+              maskCtx.fillStyle = "#ffffff";
+              maskCtx.fillRect(0, 0, drawW, drawH);
+
+              const drawOutlineRing = (radius, alpha) => {
+                ctx2.save();
+                ctx2.globalAlpha = alpha;
+                const steps = 12;
+                for (let k = 0; k < steps; k++) {
+                  const ang = (k * Math.PI * 2) / steps;
+                  ctx2.drawImage(
+                    maskCanvas,
+                    dx + Math.cos(ang) * radius,
+                    dy + Math.sin(ang) * radius
+                  );
+                }
+                ctx2.restore();
+              };
+
+              drawOutlineRing(3.6, 0.34);
+              drawOutlineRing(2.0, 0.92);
+            }
+            ctx2.drawImage(fgCanvas, dx, dy);
+            return c2.toDataURL("image/png");
+          }
+        }
+
+        ctx2.drawImage(workCanvas, sx, sy, sw, sh, dx, dy, drawW, drawH);
         return c2.toDataURL("image/png");
       } catch (_) {
         return null;
@@ -6991,43 +7081,53 @@ var app = window.app = Object.assign(window.app || {}, {
       runWhenIdle(() => {
         if (!imgEl.isConnected) return;
         const out = computeTrimmed(imgEl);
-        this._normalizedLogoCache.set(src, out);
+        this._normalizedLogoCache.set(cacheKey, out);
         if (out) {
           imgEl.dataset.logoNormalized = "1";
           imgEl.src = out;
+        } else if (addStroke) {
+          imgEl.classList.add("is-stroke-fallback");
         }
       });
       return;
     }
 
     if (!this._normalizedLogoPending) this._normalizedLogoPending = new Map();
-    if (this._normalizedLogoPending.has(src)) {
-      this._normalizedLogoPending.get(src).push(imgEl);
+    if (this._normalizedLogoPending.has(cacheKey)) {
+      this._normalizedLogoPending.get(cacheKey).push(imgEl);
       return;
     }
-    this._normalizedLogoPending.set(src, [imgEl]);
+    this._normalizedLogoPending.set(cacheKey, [imgEl]);
 
     const probe = new Image();
     probe.crossOrigin = "anonymous";
     probe.onload = () => {
       runWhenIdle(() => {
         const out = computeTrimmed(probe);
-        this._normalizedLogoCache.set(src, out);
-        const waiters = this._normalizedLogoPending.get(src) || [];
-        this._normalizedLogoPending.delete(src);
-        if (out) {
-          waiters.forEach(el => {
-            if (el && el.isConnected) {
+        this._normalizedLogoCache.set(cacheKey, out);
+        const waiters = this._normalizedLogoPending.get(cacheKey) || [];
+        this._normalizedLogoPending.delete(cacheKey);
+        waiters.forEach(el => {
+          if (el && el.isConnected) {
+            if (out) {
               el.dataset.logoNormalized = "1";
               el.src = out;
+            } else if (addStroke) {
+              el.classList.add("is-stroke-fallback");
             }
-          });
-        }
+          }
+        });
       });
     };
     probe.onerror = () => {
-      this._normalizedLogoCache.set(src, null);
-      this._normalizedLogoPending.delete(src);
+      this._normalizedLogoCache.set(cacheKey, null);
+      const waiters = this._normalizedLogoPending.get(cacheKey) || [];
+      this._normalizedLogoPending.delete(cacheKey);
+      if (addStroke) {
+        waiters.forEach(el => {
+          if (el && el.isConnected) el.classList.add("is-stroke-fallback");
+        });
+      }
     };
     probe.src = src;
   },
