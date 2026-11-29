@@ -1331,7 +1331,7 @@
         const { data, error } = await this.client.storage
           .from('tournament-assets')
           .upload(filePath, file, {
-            cacheControl: '3600',
+            cacheControl: '31536000',
             contentType: mime,
             upsert: false
           });

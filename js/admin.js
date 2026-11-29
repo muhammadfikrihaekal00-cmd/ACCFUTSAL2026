@@ -3075,27 +3075,24 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     return new Blob([bytes], { type: mime });
   },
 
-  async _uploadImageToStorage(source, prefix = "acc", maxDim = 480, quality = 0.78) {
+  async _uploadImageToStorage(source, prefix = "acc", maxDim = 512, quality = 0.92) {
     if (!source || !window.SupabaseService || !window.SupabaseService.isConfigured || typeof window.SupabaseService.uploadImage !== "function") {
       return null;
     }
     try {
       let uploadBlob = null;
       if (typeof File !== "undefined" && source instanceof File) {
-        if (/^image\/(png|webp)$/i.test(source.type) && source.size <= 400 * 1024) {
+        if (/^image\/(jpeg|png|webp)$/i.test(source.type) && source.size <= 120 * 1024) {
           uploadBlob = source;
         } else {
-          const dataUrl = await this.compressImageToDataUrl(source, maxDim, quality);
+          const dataUrl = await this.compressImageToDataUrl(source, maxDim, quality, "image/webp");
           uploadBlob = this._dataUrlToBlob(dataUrl);
         }
       } else if (typeof source === "string" && source.startsWith("data:image/")) {
-        let dataUrl = source;
-        if (dataUrl.length > 350000) {
-          dataUrl = await this.compressImageToDataUrl(dataUrl, maxDim, quality);
-        }
+        const dataUrl = await this.compressImageToDataUrl(source, maxDim, quality, "image/webp");
         uploadBlob = this._dataUrlToBlob(dataUrl);
       } else if (typeof Blob !== "undefined" && source instanceof Blob) {
-        const dataUrl = await this.compressImageToDataUrl(source, maxDim, quality);
+        const dataUrl = await this.compressImageToDataUrl(source, maxDim, quality, "image/webp");
         uploadBlob = this._dataUrlToBlob(dataUrl);
       }
       if (!uploadBlob) return null;
@@ -3106,46 +3103,77 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     }
   },
 
-  async _migrateTeamBase64Assets(teamObj) {
+  _isPublicTournamentAssetUrl(url) {
+    return typeof url === "string" && /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/tournament-assets\//i.test(url.trim());
+  },
+
+  async _optimizeAssetToStorage(val, prefix, maxDim = 512, quality = 0.92, optimizeLargeStorageUrls = false) {
+    if (typeof val !== "string" || !val.trim()) return { found: false, migrated: false, url: val };
+    if (val.startsWith("data:image/")) {
+      const url = await this._uploadImageToStorage(val, prefix, maxDim, quality);
+      return { found: true, migrated: Boolean(url), url: url || val };
+    }
+    if (optimizeLargeStorageUrls && this._isPublicTournamentAssetUrl(val) && typeof fetch === "function") {
+      try {
+        const resp = await fetch(val, { mode: "cors" });
+        if (!resp.ok) return { found: false, migrated: false, url: val };
+        const origBlob = await resp.blob();
+        if (!origBlob || origBlob.size <= 100 * 1024) {
+          return { found: false, migrated: false, url: val };
+        }
+        const crispDataUrl = await this.compressImageToDataUrl(origBlob, maxDim, quality, "image/webp");
+        const crispBlob = this._dataUrlToBlob(crispDataUrl);
+        if (!crispBlob || crispBlob.size >= origBlob.size * 0.75) {
+          return { found: false, migrated: false, url: val };
+        }
+        const newUrl = await window.SupabaseService.uploadImage(crispBlob, prefix);
+        return { found: true, migrated: Boolean(newUrl), url: newUrl || val };
+      } catch (err) {
+        console.warn("[Storage Optimize] skip:", prefix, err);
+        return { found: false, migrated: false, url: val };
+      }
+    }
+    return { found: false, migrated: false, url: val };
+  },
+
+  async _migrateTeamBase64Assets(teamObj, optimizeLargeStorageUrls = false) {
     let found = 0;
     let migrated = 0;
     let logoMigrated = false;
     if (!teamObj || typeof teamObj !== "object") return { found, migrated, logoMigrated };
 
-    if (typeof teamObj.logo === "string" && teamObj.logo.startsWith("data:image/")) {
-      found++;
-      const url = await this._uploadImageToStorage(teamObj.logo, "team_logo", 320, 0.78);
-      if (url) {
-        teamObj.logo = url;
-        migrated++;
-        logoMigrated = true;
-      }
+    const logoRes = await this._optimizeAssetToStorage(teamObj.logo, "team_logo", 512, 0.92, optimizeLargeStorageUrls);
+    if (logoRes.found) found++;
+    if (logoRes.migrated) {
+      teamObj.logo = logoRes.url;
+      migrated++;
+      logoMigrated = true;
     }
-    if (teamObj.official && typeof teamObj.official.coachPhoto === "string" && teamObj.official.coachPhoto.startsWith("data:image/")) {
-      found++;
-      const url = await this._uploadImageToStorage(teamObj.official.coachPhoto, "coach_photo", 320, 0.75);
-      if (url) {
-        teamObj.official.coachPhoto = url;
+
+    if (teamObj.official) {
+      const coachRes = await this._optimizeAssetToStorage(teamObj.official.coachPhoto, "coach_photo", 640, 0.90, optimizeLargeStorageUrls);
+      if (coachRes.found) found++;
+      if (coachRes.migrated) {
+        teamObj.official.coachPhoto = coachRes.url;
         migrated++;
       }
-    }
-    if (teamObj.official && typeof teamObj.official.managerPhoto === "string" && teamObj.official.managerPhoto.startsWith("data:image/")) {
-      found++;
-      const url = await this._uploadImageToStorage(teamObj.official.managerPhoto, "manager_photo", 320, 0.75);
-      if (url) {
-        teamObj.official.managerPhoto = url;
+
+      const mgrRes = await this._optimizeAssetToStorage(teamObj.official.managerPhoto, "manager_photo", 640, 0.90, optimizeLargeStorageUrls);
+      if (mgrRes.found) found++;
+      if (mgrRes.migrated) {
+        teamObj.official.managerPhoto = mgrRes.url;
         migrated++;
       }
     }
+
     if (Array.isArray(teamObj.players)) {
       for (const p of teamObj.players) {
-        if (p && typeof p.photo === "string" && p.photo.startsWith("data:image/")) {
-          found++;
-          const url = await this._uploadImageToStorage(p.photo, "player_photo", 220, 0.72);
-          if (url) {
-            p.photo = url;
-            migrated++;
-          }
+        if (!p) continue;
+        const pRes = await this._optimizeAssetToStorage(p.photo, "player_photo", 640, 0.90, optimizeLargeStorageUrls);
+        if (pRes.found) found++;
+        if (pRes.migrated) {
+          p.photo = pRes.url;
+          migrated++;
         }
       }
     }
@@ -3166,7 +3194,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     const origText = btn ? btn.textContent : "";
     if (btn) {
       btn.disabled = true;
-      btn.textContent = "⏳ Memigrasikan foto ke Storage...";
+      btn.textContent = "⏳ Mengoptimasi & memigrasikan foto...";
     }
 
     let found = 0;
@@ -3175,20 +3203,20 @@ var admin = window.admin = Object.assign(window.admin || {}, {
 
     try {
       // 1. Hero banner
-      if (data.config && typeof data.config.heroBannerImage === "string" && data.config.heroBannerImage.startsWith("data:image/")) {
-        found++;
-        const url = await this._uploadImageToStorage(data.config.heroBannerImage, "hero_banner", 1280, 0.82);
-        if (url) {
-          data.config.heroBannerImage = url;
+      if (data.config && data.config.heroBannerImage) {
+        const res = await this._optimizeAssetToStorage(data.config.heroBannerImage, "hero_banner", 1600, 0.92, true);
+        if (res.found) found++;
+        if (res.migrated) {
+          data.config.heroBannerImage = res.url;
           migrated++;
           await window.SupabaseService.syncConfig(data.config);
         }
       }
 
-      // 2. Teams (logo, coach, manager, players)
+      // 2. Teams (logo, coach, manager, players) - termasuk file PNG Storage > 100 KB menjadi WebP HD q=0.92
       if (Array.isArray(data.teams)) {
         for (const team of data.teams) {
-          const res = await this._migrateTeamBase64Assets(team);
+          const res = await this._migrateTeamBase64Assets(team, true);
           found += res.found;
           migrated += res.migrated;
           if (res.migrated > 0) {
@@ -3205,17 +3233,15 @@ var admin = window.admin = Object.assign(window.admin || {}, {
         let momentsChanged = false;
         for (const m of data.moments) {
           const raw = m && (m.image || m.mediaUrl || m.media_url || "");
-          if (typeof raw === "string" && raw.startsWith("data:image/")) {
-            found++;
-            const url = await this._uploadImageToStorage(raw, "moment", 800, 0.82);
-            if (url) {
-              m.image = url;
-              m.mediaUrl = url;
-              m.media_url = url;
-              migrated++;
-              momentsChanged = true;
-              await window.SupabaseService.syncMoment(m);
-            }
+          const res = await this._optimizeAssetToStorage(raw, "moment", 1280, 0.92, true);
+          if (res.found) found++;
+          if (res.migrated) {
+            m.image = res.url;
+            m.mediaUrl = res.url;
+            m.media_url = res.url;
+            migrated++;
+            momentsChanged = true;
+            await window.SupabaseService.syncMoment(m);
           }
         }
         if (momentsChanged && typeof window.SupabaseService.syncMomentsList === "function") {
@@ -3228,14 +3254,13 @@ var admin = window.admin = Object.assign(window.admin || {}, {
         for (const tier of ["platinum", "gold", "media"]) {
           const list = Array.isArray(data.sponsors[tier]) ? data.sponsors[tier] : [];
           for (const sp of list) {
-            if (sp && typeof sp.image === "string" && sp.image.startsWith("data:image/")) {
-              found++;
-              const url = await this._uploadImageToStorage(sp.image, "sponsor_logo", 320, 0.78);
-              if (url) {
-                sp.image = url;
-                migrated++;
-                await window.SupabaseService.syncSponsor(sp, tier);
-              }
+            if (!sp) continue;
+            const res = await this._optimizeAssetToStorage(sp.image, "sponsor_logo", 512, 0.92, true);
+            if (res.found) found++;
+            if (res.migrated) {
+              sp.image = res.url;
+              migrated++;
+              await window.SupabaseService.syncSponsor(sp, tier);
             }
           }
         }
@@ -3245,14 +3270,13 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       if (data.homeData && Array.isArray(data.homeData.mvps)) {
         let mvpsChanged = false;
         for (const mvp of data.homeData.mvps) {
-          if (mvp && typeof mvp.photo === "string" && mvp.photo.startsWith("data:image/")) {
-            found++;
-            const url = await this._uploadImageToStorage(mvp.photo, "mvp_photo", 540, 0.82);
-            if (url) {
-              mvp.photo = url;
-              migrated++;
-              mvpsChanged = true;
-            }
+          if (!mvp) continue;
+          const res = await this._optimizeAssetToStorage(mvp.photo, "mvp_photo", 640, 0.92, true);
+          if (res.found) found++;
+          if (res.migrated) {
+            mvp.photo = res.url;
+            migrated++;
+            mvpsChanged = true;
           }
         }
         if (mvpsChanged) {
@@ -3273,11 +3297,11 @@ var admin = window.admin = Object.assign(window.admin || {}, {
       }
 
       if (found === 0) {
-        window.app?.showToast("✅ Seluruh gambar sudah tersimpan di Supabase Storage (0 base64 tersisa).");
+        window.app?.showToast("✅ Seluruh gambar sudah optimal di Storage (0 base64 / file >100KB).");
       } else if (migrated === found) {
-        window.app?.showToast(`☁️✅ ${migrated} foto base64 berhasil dimigrasikan ke Supabase Storage!`);
+        window.app?.showToast(`☁️✅ ${migrated} gambar berhasil dioptimasi/migrasi ke Storage WebP HD!`);
       } else {
-        window.app?.showToast(`⚠️ ${migrated}/${found} foto berhasil dimigrasikan. Cek koneksi/izin Storage untuk sisanya.`);
+        window.app?.showToast(`⚠️ ${migrated}/${found} gambar berhasil dimigrasikan. Cek koneksi/izin Storage untuk sisanya.`);
       }
     } catch (err) {
       console.error("Migrate base64 error:", err);
@@ -3285,7 +3309,7 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = origText || "☁️ Migrasi Foto Base64 ke Storage";
+        btn.textContent = origText || "☁️ Optimasi & Migrasi Foto ke Storage";
       }
     }
   },
@@ -6170,8 +6194,8 @@ var admin = window.admin = Object.assign(window.admin || {}, {
     if (zipInput) zipInput.value = "";
   },
 
-  // Compress image to lightweight data URL (custom max dimension & quality for fast cloud sync)
-  async compressImageToDataUrl(fileOrBlob, maxDim = 320, quality = 0.72) {
+  // Compress image cleanly (defaults to crisp WebP q=0.92 with alpha support and JPEG fallback)
+  async compressImageToDataUrl(fileOrBlob, maxDim = 512, quality = 0.92, preferredMime = "image/webp") {
     if (!fileOrBlob) return "";
     return new Promise((resolve) => {
       const processImage = (src) => {
@@ -6193,8 +6217,14 @@ var admin = window.admin = Object.assign(window.admin || {}, {
           canvas.width = Math.max(1, w);
           canvas.height = Math.max(1, h);
           const ctx = canvas.getContext("2d");
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = "high";
           ctx.drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL("image/jpeg", quality));
+          let out = canvas.toDataURL(preferredMime, quality);
+          if (!out || !out.startsWith("data:" + preferredMime)) {
+            out = canvas.toDataURL("image/jpeg", Math.min(0.92, quality));
+          }
+          resolve(out);
         };
         img.onerror = () => {
           if (typeof src === 'string' && src.length < 250000) {

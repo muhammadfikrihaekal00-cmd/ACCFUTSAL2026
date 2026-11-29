@@ -241,11 +241,14 @@
     window._adminModuleLoaded = false;
     window._adminModulePromise = null;
     window.loadAdminModule = function () {
+      if (window.app && typeof window.app.ensurePlayersLoaded === "function") {
+        try { window.app.ensurePlayersLoaded(); } catch (_) { }
+      }
       if (window._adminModuleLoaded) return Promise.resolve(window.admin);
       if (window._adminModulePromise) return window._adminModulePromise;
       window._adminModulePromise = new Promise(function (resolve, reject) {
         var s = document.createElement("script");
-        s.src = "/js/admin.js?v=20261129_v96";
+        s.src = "/js/admin.js?v=20261129_v97";
         s.async = false;
         s.onload = function () {
           window._adminModuleLoaded = true;
@@ -2157,7 +2160,7 @@
             <button type="button" id="btnMigrateBase64Storage" class="btn btn-outline btn-sm"
               onclick="admin.migrateBase64ImagesToStorage()"
               style="border-color: #0ea5e9; color: #0ea5e9; font-weight: 700;">
-              ☁️ Migrasi Foto Base64 ke Storage
+              ☁️ Optimasi &amp; Migrasi Foto ke Storage
             </button>
           </div>
         </div>
@@ -3412,10 +3415,10 @@
   <script defer src="/vendor/supabase-js-2.119.2.min.js"
     integrity="sha384-7i/4BYWz4Mn+lJfg2HWfEPfZQ7tmFKF3CTSKlXBpxWjNlLjcg+T6smpHG4gLmU1u"
     crossorigin="anonymous"></script>
-  <script defer src="/js/security.js?v=20261129_v96"></script>
-  <script defer src="/js/supabase-client.js?v=20261129_v96"></script>
-  <script defer src="/js/data.js?v=20261129_v96"></script>
-  <script defer src="/js/app.js?v=20261129_v96"></script>
+  <script defer src="/js/security.js?v=20261129_v97"></script>
+  <script defer src="/js/supabase-client.js?v=20261129_v97"></script>
+  <script defer src="/js/data.js?v=20261129_v97"></script>
+  <script defer src="/js/app.js?v=20261129_v97"></script>
 
   <!-- Auto-Cleaner for PWA Caches & Stale Registrations -->
   <script>

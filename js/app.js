@@ -18,6 +18,7 @@ const _safeImg = (url, fb = '/assets/acc_logo.webp') => (window.Security && type
       return fb;
     })(url);
 const _safeCol = (c, fb = '#0284c7') => /^#[0-9a-f]{3,8}$/i.test(String(c || '').trim()) ? String(c).trim() : fb;
+const _logoCorsAttr = (u) => /^(\/|assets\/|https:\/\/[a-z0-9-]+\.supabase\.co\/)/i.test(String(u || '').trim()) ? ' crossorigin="anonymous"' : '';
 
 // Helper format nama orang (pemain, pelatih, manager, medis): Kapital di awal kata, huruf kecil setelahnya
 // Tetap menjaga singkatan gelar akademik (S.Pd, M.Pd, S.Sos, S.Ag, S.Or, S.H, S.Tr.Pi, dll), inisial bertitik, dan tanda hubung
@@ -2313,8 +2314,6 @@ var app = window.app = Object.assign(window.app || {}, {
           } else if (this._pendingRemoteRender && !this.isUserEditing()) {
             this._pendingRemoteRender = false;
             this.renderCurrentView();
-            this.renderMatches();
-            this.renderBracket();
             this.refreshActiveMatchDetail();
           }
         }
@@ -2374,12 +2373,17 @@ var app = window.app = Object.assign(window.app || {}, {
             syncMatchesOnlyFromRemote();
           }
 
-          // Muat skuad pemain (JSONB berat) di background tanpa memblokir jadwal & render awal
-          if (!this._playersHydratedFromCloud && window.SupabaseService && typeof window.SupabaseService.fetchTeamsPlayersOnly === 'function') {
-            this._playersHydratedFromCloud = true;
-            const loadRosterBg = () => {
-              window.SupabaseService.fetchTeamsPlayersOnly().then(rows => {
+          // Siapkan loader skuad pemain (JSONB) secara on-demand: hanya unduh saat tab/admin membutuhkannya
+          if (!this.ensurePlayersLoaded) {
+            this.ensurePlayersLoaded = () => {
+              if (this._playersHydratedFromCloud) return Promise.resolve();
+              if (this._playersHydratePromise) return this._playersHydratePromise;
+              if (!window.SupabaseService || typeof window.SupabaseService.fetchTeamsPlayersOnly !== 'function') {
+                return Promise.resolve();
+              }
+              this._playersHydratePromise = window.SupabaseService.fetchTeamsPlayersOnly().then(rows => {
                 if (!Array.isArray(rows) || rows.length === 0 || !this.store || !this.store.data) return;
+                this._playersHydratedFromCloud = true;
                 const rosterMap = new Map(rows.filter(r => r && r.id && Array.isArray(r.players)).map(r => [r.id, r.players]));
                 let updatedCount = 0;
                 (this.store.data.teams || []).forEach(t => {
@@ -2399,8 +2403,14 @@ var app = window.app = Object.assign(window.app || {}, {
                     this.renderCurrentView();
                   }
                 }
-              }).catch(() => { });
+              }).catch(() => { }).finally(() => {
+                this._playersHydratePromise = null;
+              });
+              return this._playersHydratePromise;
             };
+          }
+          if (["teams", "team-detail", "player-detail", "stats", "match-detail"].includes(this.currentTab) || this.isAdmin()) {
+            const loadRosterBg = () => { this.ensurePlayersLoaded(); };
             if ("requestIdleCallback" in window) {
               window.requestIdleCallback(loadRosterBg, { timeout: 2500 });
             } else {
@@ -2773,7 +2783,7 @@ var app = window.app = Object.assign(window.app || {}, {
     }
     this._pendingRemoteRender = false;
 
-    // Render current active view immediately (< 30ms CPU time)
+    // Render HANYA tab yang sedang aktif (tab lain dirender lazy saat switchTab agar TBT & DOM awal tetap minimal)
     this.renderCurrentView();
     if (this.currentTab === "team-detail" && this._pendingDetailTeamId) {
       this.openTeamDetailPage(this._pendingDetailTeamId, false);
@@ -2785,25 +2795,18 @@ var app = window.app = Object.assign(window.app || {}, {
     this.updateHeroLiveBadge();
     this.updateFloatingLiveNotice();
     try { this.renderHeader(); } catch (_) { }
-    try { this.renderLiveStreamHero(); } catch (_) { }
-    try { this.renderHeroBanner(); } catch (_) { }
-    try { this.renderMoments(); } catch (_) { }
-    try { this.renderSponsors(); } catch (_) { }
+    if (this.currentTab !== "home") {
+      try { this.renderLiveStreamHero(); } catch (_) { }
+    }
     this.refreshActiveMatchDetail();
-    if (window.admin && typeof window.admin.renderSponsorsList === 'function') {
-      try { window.admin.renderSponsorsList(); } catch (_) { }
+    if (this.isAdmin() && window.admin) {
+      if (typeof window.admin.renderSponsorsList === 'function') {
+        try { window.admin.renderSponsorsList(); } catch (_) { }
+      }
+      if (typeof window.admin.renderMomentsList === 'function') {
+        try { window.admin.renderMomentsList(); } catch (_) { }
+      }
     }
-    if (window.admin && typeof window.admin.renderMomentsList === 'function') {
-      try { window.admin.renderMomentsList(); } catch (_) { }
-    }
-
-    // Pastikan seluruh tab terisi data terbaru secara lengkap
-    try { this.renderMatches(); } catch (_) { }
-    try { this.renderStandings(); } catch (_) { }
-    try { this.renderTeams(); } catch (_) { }
-    try { this.renderBracket(); } catch (_) { }
-    try { this.renderJuknis(); } catch (_) { }
-    try { this.renderStats(); } catch (_) { }
 
     // Jika modal tim sedang terbuka, perbarui tampilannya langsung dengan data terbaru
     const activeTeamModal = document.getElementById("teamModal");
@@ -2824,9 +2827,6 @@ var app = window.app = Object.assign(window.app || {}, {
         this.store.saveData();
         this.store.syncKnockoutFromStandings();
         this.renderCurrentView();
-        this.renderMatches();
-        this.renderStandings();
-        this.renderBracket();
         return;
       }
       const idx = this.store.data.matches.findIndex(m => m.id === payload.id);
@@ -3077,8 +3077,8 @@ var app = window.app = Object.assign(window.app || {}, {
       this._teamRealtimeTimer = setTimeout(() => {
         this.store.saveData();
         if (!this.isUserEditing()) {
-          this.renderTeams();
-          this.renderStandings();
+          if (this.currentTab === "teams") this.renderTeams();
+          else if (this.currentTab === "standings") this.renderStandings();
           const activeTeamModal = document.getElementById("teamModal");
           if (activeTeamModal && activeTeamModal.classList.contains("active") && this.activeTeamModalId === lastTeamId) {
             try { this.openTeamModal(lastTeamId); } catch (_) { }
@@ -3131,8 +3131,8 @@ var app = window.app = Object.assign(window.app || {}, {
             });
             this.store.saveData();
             if (!this.isUserEditing()) {
-              this.renderTeams();
-              if (this.currentTab === "draw" && typeof this.renderDrawView === "function") {
+              if (this.currentTab === "teams") this.renderTeams();
+              else if (this.currentTab === "draw" && typeof this.renderDrawView === "function") {
                 this.renderDrawView();
               }
             }
@@ -3149,8 +3149,10 @@ var app = window.app = Object.assign(window.app || {}, {
               if (teamObj && lUrl) teamObj.logo = lUrl;
             });
             this.store.saveData();
-            this.renderTeams();
-            this.renderStandings();
+            if (this.currentTab === "teams") this.renderTeams();
+            else if (this.currentTab === "standings") this.renderStandings();
+            else if (this.currentTab === "matches") this.renderMatches();
+            else if (this.currentTab === "bracket") this.renderBracket();
             const activeTeamModal = document.getElementById("teamModal");
             if (activeTeamModal && activeTeamModal.classList.contains("active") && this.activeTeamModalId) {
               try { this.openTeamModal(this.activeTeamModalId); } catch (_) { }
@@ -3495,21 +3497,27 @@ var app = window.app = Object.assign(window.app || {}, {
   },
 
   initScrollReveal() {
-    // Reveal elemen yang sudah berada di dalam viewport segera, biarkan sisanya muncul mulus saat di-scroll
     const revealTargets = ".scroll-reveal, .match-card, .group-card, .school-card, .team-card, .sponsor-card-primary, .sponsor-card-secondary, .moment-card, .bracket-match-card, .juknis-chapter-card";
-    const vh = (window.innerHeight || 800) + 80;
     const activePane = document.querySelector(".tab-pane.active");
-    if (activePane) {
-      // Pisahkan fase READ (getBoundingClientRect) dan fase WRITE (classList.add) agar ZERO forced reflow!
-      const candidates = Array.from(activePane.querySelectorAll(revealTargets));
+    if (!activePane) return;
+
+    // Jadwalkan pembacaan geometri lewat rAF agar tidak memicu synchronous forced reflow setelah mutasi DOM
+    const scheduleRevealPass = () => {
+      const vh = (window.innerHeight || 800) + 80;
+      const candidates = Array.from(activePane.querySelectorAll(revealTargets)).filter(el => !el.classList.contains("is-revealed"));
       const toReveal = candidates.filter(el => el.getBoundingClientRect().top < vh);
       for (let i = 0; i < toReveal.length; i++) {
         toReveal[i].classList.add("is-revealed");
       }
+    };
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(scheduleRevealPass);
+    } else {
+      scheduleRevealPass();
     }
 
     if (!("IntersectionObserver" in window)) {
-      document.querySelectorAll(".scroll-reveal").forEach(el => el.classList.add("is-revealed"));
+      activePane.querySelectorAll(".scroll-reveal").forEach(el => el.classList.add("is-revealed"));
       return;
     }
 
@@ -3533,8 +3541,8 @@ var app = window.app = Object.assign(window.app || {}, {
       rootMargin: "48px 0px 48px 0px"
     });
 
-    // Observe all scroll-reveal containers and below-the-fold cards
-    document.querySelectorAll(".home-slide-section, .scroll-reveal:not(.is-revealed), .match-card:not(.is-revealed), .school-card:not(.is-revealed), .sponsor-card-primary:not(.is-revealed), .sponsor-card-secondary:not(.is-revealed), .moment-card:not(.is-revealed), .group-card:not(.is-revealed), .team-card:not(.is-revealed), .bracket-match-card:not(.is-revealed), .juknis-chapter-card:not(.is-revealed)").forEach(el => {
+    // Amati elemen hanya di tab aktif agar tidak memindai ribuan node di tab tersembunyi
+    activePane.querySelectorAll(".home-slide-section, .scroll-reveal:not(.is-revealed), .match-card:not(.is-revealed), .school-card:not(.is-revealed), .sponsor-card-primary:not(.is-revealed), .sponsor-card-secondary:not(.is-revealed), .moment-card:not(.is-revealed), .group-card:not(.is-revealed), .team-card:not(.is-revealed), .bracket-match-card:not(.is-revealed), .juknis-chapter-card:not(.is-revealed)").forEach(el => {
       if (!el.classList.contains("scroll-reveal")) {
         el.classList.add("scroll-reveal");
       }
@@ -4730,9 +4738,11 @@ var app = window.app = Object.assign(window.app || {}, {
           this.renderBracket();
           break;
         case "teams":
+          if (typeof this.ensurePlayersLoaded === "function") this.ensurePlayersLoaded();
           this.renderTeams();
           break;
         case "stats":
+          if (typeof this.ensurePlayersLoaded === "function") this.ensurePlayersLoaded();
           this.renderStats();
           break;
         case "discipline":
@@ -4743,16 +4753,19 @@ var app = window.app = Object.assign(window.app || {}, {
           this.renderJuknis();
           break;
         case "team-detail":
+          if (typeof this.ensurePlayersLoaded === "function") this.ensurePlayersLoaded();
           if (this._pendingDetailTeamId) {
             this.openTeamDetailPage(this._pendingDetailTeamId, false);
           }
           break;
         case "player-detail":
+          if (typeof this.ensurePlayersLoaded === "function") this.ensurePlayersLoaded();
           if (this._pendingDetailTeamId && this._pendingDetailPlayerId) {
             this.openPlayerDetailPage(this._pendingDetailTeamId, this._pendingDetailPlayerId, false);
           }
           break;
         case "match-detail":
+          if (typeof this.ensurePlayersLoaded === "function") this.ensurePlayersLoaded();
           if (this.activeDetailMatchId) {
             this.renderMatchDetailPage(this.activeDetailMatchId);
           }
@@ -4999,7 +5012,7 @@ var app = window.app = Object.assign(window.app || {}, {
 
       return `
         <div class="moment-card" data-action="open-moment" data-moment-id="${mIdEsc}" title="Klik untuk lihat sorotan momen">
-          <img src="${_esc(photoUrl)}" class="moment-card-bg-img" alt="${titleText}" width="400" height="250" loading="${idx < 2 ? 'eager' : 'lazy'}" decoding="async" fetchpriority="${idx === 0 ? 'high' : 'auto'}" onerror="this.onerror=null;this.src='/assets/hero_banner.webp';">
+          <img src="${_esc(photoUrl)}" class="moment-card-bg-img" alt="${titleText}" width="400" height="250" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/hero_banner.webp';">
           <!-- Top Bar: Non-colliding Flex Layout -->
           <div class="moment-card-topbar">
             <div class="moment-badges-wrap">
@@ -5708,7 +5721,7 @@ var app = window.app = Object.assign(window.app || {}, {
             <div class="fixture-team-row" data-action="open-team" data-team-id="${_esc(home.id || '')}" title="${home.id ? 'Klik untuk lihat profil tim' : 'Menunggu tim lolos'}">
               <div class="fixture-team-left">
                 <div class="team-avatar-mini${homeLogoSafe ? ' has-logo' : ''}" style="background: ${homeLogoSafe ? '#ffffff' : _safeCol(home.badgeColor, '#10b981')};${homeLogoSafe ? ' padding: 4px; box-sizing: border-box;' : ''}">
-                  ${homeLogoSafe ? `<img src="${_esc(homeLogoSafe)}" class="team-logo-img" alt="${_esc(home.name)}" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-size:0.72rem;font-weight:800;color:#cbd5e1;">${_esc((home.shortName || 'TBD').substring(0, 3))}</span>`}
+                  ${homeLogoSafe ? `<img src="${_esc(homeLogoSafe)}"${_logoCorsAttr(homeLogoSafe)} class="team-logo-img" alt="${_esc(home.name)}" loading="lazy" decoding="async" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-size:0.72rem;font-weight:800;color:#cbd5e1;">${_esc((home.shortName || 'TBD').substring(0, 3))}</span>`}
                 </div>
                 <div class="fixture-team-name-wrap">
                   <div class="fixture-team-fullname ${home.isPlaceholder ? 'text-placeholder' : ''}">${_esc(home.name)}</div>
@@ -5749,7 +5762,7 @@ var app = window.app = Object.assign(window.app || {}, {
             <div class="fixture-team-row" data-action="open-team" data-team-id="${_esc(away.id || '')}" title="${away.id ? 'Klik untuk lihat profil tim' : 'Menunggu tim lolos'}">
               <div class="fixture-team-left">
                 <div class="team-avatar-mini${awayLogoSafe ? ' has-logo' : ''}" style="background: ${awayLogoSafe ? '#ffffff' : _safeCol(away.badgeColor, '#3b82f6')};${awayLogoSafe ? ' padding: 4px; box-sizing: border-box;' : ''}">
-                  ${awayLogoSafe ? `<img src="${_esc(awayLogoSafe)}" class="team-logo-img" alt="${_esc(away.name)}" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-size:0.72rem;font-weight:800;color:#cbd5e1;">${_esc((away.shortName || 'TBD').substring(0, 3))}</span>`}
+                  ${awayLogoSafe ? `<img src="${_esc(awayLogoSafe)}"${_logoCorsAttr(awayLogoSafe)} class="team-logo-img" alt="${_esc(away.name)}" loading="lazy" decoding="async" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-size:0.72rem;font-weight:800;color:#cbd5e1;">${_esc((away.shortName || 'TBD').substring(0, 3))}</span>`}
                 </div>
                 <div class="fixture-team-name-wrap">
                   <div class="fixture-team-fullname ${away.isPlaceholder ? 'text-placeholder' : ''}">${_esc(away.name)}</div>
@@ -5903,7 +5916,7 @@ var app = window.app = Object.assign(window.app || {}, {
                       <td class="td-pos">${isExcluded ? `<span title="${_esc(statusInfo.badge)}: ${_esc(statusInfo.reason)}">${rIdx + 1}</span>` : (rIdx + 1)}</td>
                       <td class="td-team" data-action="open-team" data-team-id="${_esc(row.team.id)}" style="cursor: pointer;" title="Klik untuk lihat skuad${isExcluded ? ' • ' + _esc(statusInfo.badge) + ': ' + _esc(statusInfo.reason) : ''}">
                         <span class="mini-badge${tLogoSafe ? ' has-logo' : ''}" style="background: ${tLogoSafe ? '#ffffff' : _safeCol(row.team.badgeColor, '#10b981')}; flex-shrink: 0; ${tLogoSafe ? 'padding: 3px; box-sizing: border-box; ' : ''}${isExcluded ? 'opacity: 0.6;' : ''}">
-                          ${tLogoSafe ? `<img src="${_esc(tLogoSafe)}" style="width:100%;height:100%;object-fit:contain;display:block;" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : _esc((row.team.shortName || '').substring(0, 2))}
+                          ${tLogoSafe ? `<img src="${_esc(tLogoSafe)}"${_logoCorsAttr(tLogoSafe)} style="width:100%;height:100%;object-fit:contain;display:block;" loading="lazy" decoding="async" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : _esc((row.team.shortName || '').substring(0, 2))}
                         </span>
                         <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
                           <span style="${isExcluded ? 'text-decoration: line-through; opacity: 0.78;' : ''}">${_esc(row.team.name)}</span>
@@ -6175,7 +6188,7 @@ var app = window.app = Object.assign(window.app || {}, {
             <div class="bracket-team-line ${isHomeWinner ? 'winner' : ''}">
               <div class="bracket-team-left">
                 <div class="bracket-team-avatar${bHomeLogo ? ' has-logo' : ''}" style="background: ${bHomeLogo ? '#ffffff' : (hasDeterminedHome ? _safeCol(home.badgeColor, '#0284c7') : '#1e293b')};${bHomeLogo ? ' padding: 3px; box-sizing: border-box;' : ''}">
-                  ${bHomeLogo ? `<img src="${_esc(bHomeLogo)}" alt="${_esc(homeName)}" style="width:100%;height:100%;object-fit:contain;display:block;" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-size:0.75rem;font-weight:800;color:#94a3b8;">${_esc(homeSeed || (home ? (home.shortName || 'TBD').substring(0, 3) : '⏳'))}</span>`}
+                  ${bHomeLogo ? `<img src="${_esc(bHomeLogo)}"${_logoCorsAttr(bHomeLogo)} alt="${_esc(homeName)}" style="width:100%;height:100%;object-fit:contain;display:block;" loading="lazy" decoding="async" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-size:0.75rem;font-weight:800;color:#94a3b8;">${_esc(homeSeed || (home ? (home.shortName || 'TBD').substring(0, 3) : '⏳'))}</span>`}
                 </div>
                 <div class="bracket-team-name ${!hasDeterminedHome ? 'text-placeholder' : ''}" title="${_esc(homeName)}">${_esc(homeName)}</div>
                 ${homeSeed ? `<span class="bracket-team-seed">${_esc(homeSeed)}</span>` : ''}
@@ -6187,7 +6200,7 @@ var app = window.app = Object.assign(window.app || {}, {
             <div class="bracket-team-line ${isAwayWinner ? 'winner' : ''}">
               <div class="bracket-team-left">
                 <div class="bracket-team-avatar${bAwayLogo ? ' has-logo' : ''}" style="background: ${bAwayLogo ? '#ffffff' : (hasDeterminedAway ? _safeCol(away.badgeColor, '#0284c7') : '#1e293b')};${bAwayLogo ? ' padding: 3px; box-sizing: border-box;' : ''}">
-                  ${bAwayLogo ? `<img src="${_esc(bAwayLogo)}" alt="${_esc(awayName)}" style="width:100%;height:100%;object-fit:contain;display:block;" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-size:0.75rem;font-weight:800;color:#94a3b8;">${_esc(awaySeed || (away ? (away.shortName || 'TBD').substring(0, 3) : '⏳'))}</span>`}
+                  ${bAwayLogo ? `<img src="${_esc(bAwayLogo)}"${_logoCorsAttr(bAwayLogo)} alt="${_esc(awayName)}" style="width:100%;height:100%;object-fit:contain;display:block;" loading="lazy" decoding="async" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-size:0.75rem;font-weight:800;color:#94a3b8;">${_esc(awaySeed || (away ? (away.shortName || 'TBD').substring(0, 3) : '⏳'))}</span>`}
                 </div>
                 <div class="bracket-team-name ${!hasDeterminedAway ? 'text-placeholder' : ''}" title="${_esc(awayName)}">${_esc(awayName)}</div>
                 ${awaySeed ? `<span class="bracket-team-seed">${_esc(awaySeed)}</span>` : ''}
@@ -6534,7 +6547,7 @@ var app = window.app = Object.assign(window.app || {}, {
     };
 
     const isCrossOriginHttp = /^https?:\/\//i.test(src) && !src.startsWith(window.location.origin);
-    if (!isCrossOriginHttp) {
+    if (!isCrossOriginHttp || imgEl.crossOrigin === "anonymous") {
       runWhenIdle(() => {
         if (!imgEl.isConnected) return;
         const out = computeTrimmed(imgEl);
@@ -6752,7 +6765,7 @@ var app = window.app = Object.assign(window.app || {}, {
 
           <div class="school-card-body">
             <div class="school-avatar${tLogoSafe ? ' has-logo' : ''}" style="${tLogoSafe ? 'background: #ffffff;' : `background: ${badgeBg};`}">
-              ${tLogoSafe ? `<img src="${_esc(tLogoSafe)}" class="team-logo-img" alt="${_esc(tName)}" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : _esc(tShort.substring(0, 3))}
+              ${tLogoSafe ? `<img src="${_esc(tLogoSafe)}"${_logoCorsAttr(tLogoSafe)} class="team-logo-img" alt="${_esc(tName)}" loading="lazy" decoding="async" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : _esc(tShort.substring(0, 3))}
             </div>
 
             <div class="school-card-name">${_esc(tName)}</div>
@@ -9362,7 +9375,7 @@ var app = window.app = Object.assign(window.app || {}, {
         <div class="md-lineup-col-card">
           <div class="md-lineup-team-header">
             <div style="width:38px; height:38px; min-width:38px; border-radius:50%; background:${tLogoSafe ? '#ffffff' : _safeCol(team.badgeColor, '#0284c7')};${tLogoSafe ? ' padding:4px; box-sizing:border-box;' : ''} display:flex; align-items:center; justify-content:center; overflow:hidden; flex-shrink:0; border:1px solid rgba(255,255,255,0.2);">
-              ${tLogoSafe ? `<img src="${_esc(tLogoSafe)}" alt="${_esc(team.name)}" style="width:100%;height:100%;max-width:100%;max-height:100%;margin:auto;object-fit:contain;object-position:center;display:block;" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-weight:800;font-size:0.75rem;color:#fff;">${_esc((team.shortName || 'TBD').substring(0, 3))}</span>`}
+              ${tLogoSafe ? `<img src="${_esc(tLogoSafe)}"${_logoCorsAttr(tLogoSafe)} alt="${_esc(team.name)}" style="width:100%;height:100%;max-width:100%;max-height:100%;margin:auto;object-fit:contain;object-position:center;display:block;" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span style="font-weight:800;font-size:0.75rem;color:#fff;">${_esc((team.shortName || 'TBD').substring(0, 3))}</span>`}
             </div>
             <div>
               <strong style="font-size:0.92rem; color:#fff; display:block;">${_esc(team.name)}</strong>
@@ -9453,7 +9466,7 @@ var app = window.app = Object.assign(window.app || {}, {
           <!-- HOME -->
           <div class="md-team-box">
             <div class="md-team-logo-wrap${homeLogoSafe ? ' has-logo' : ''}" style="border-color: ${_safeCol(home.badgeColor, '#10b981')};">
-              ${homeLogoSafe ? `<img src="${_esc(homeLogoSafe)}" alt="${_esc(home.name)}" class="md-team-logo-img" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span class="md-team-logo-fallback">${_esc((home.shortName || 'TBD').substring(0, 3))}</span>`}
+              ${homeLogoSafe ? `<img src="${_esc(homeLogoSafe)}"${_logoCorsAttr(homeLogoSafe)} alt="${_esc(home.name)}" class="md-team-logo-img" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span class="md-team-logo-fallback">${_esc((home.shortName || 'TBD').substring(0, 3))}</span>`}
             </div>
             <div class="md-team-title">${_esc(home.name)}</div>
             <div class="md-team-sub">📍 ${_esc(home.city || '-')}</div>
@@ -9477,7 +9490,7 @@ var app = window.app = Object.assign(window.app || {}, {
           <!-- AWAY -->
           <div class="md-team-box">
             <div class="md-team-logo-wrap${awayLogoSafe ? ' has-logo' : ''}" style="border-color: ${_safeCol(away.badgeColor, '#3b82f6')};">
-              ${awayLogoSafe ? `<img src="${_esc(awayLogoSafe)}" alt="${_esc(away.name)}" class="md-team-logo-img" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span class="md-team-logo-fallback">${_esc((away.shortName || 'TBD').substring(0, 3))}</span>`}
+              ${awayLogoSafe ? `<img src="${_esc(awayLogoSafe)}"${_logoCorsAttr(awayLogoSafe)} alt="${_esc(away.name)}" class="md-team-logo-img" onload="window.app && window.app.normalizeLogoElement && window.app.normalizeLogoElement(this)">` : `<span class="md-team-logo-fallback">${_esc((away.shortName || 'TBD').substring(0, 3))}</span>`}
             </div>
             <div class="md-team-title">${_esc(away.name)}</div>
             <div class="md-team-sub">📍 ${_esc(away.city || '-')}</div>
