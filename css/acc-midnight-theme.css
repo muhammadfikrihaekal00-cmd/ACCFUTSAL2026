@@ -4180,7 +4180,6 @@ tr.zone-qualify {
   transition:
     opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1),
     transform 0.75s cubic-bezier(0.16, 1, 0.3, 1) !important;
-  will-change: opacity, transform;
 }
 
 .scroll-reveal.is-revealed {
@@ -5316,7 +5315,6 @@ body.mobile-menu-active .mobile-menu-content {
   transition:
     opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1),
     transform 0.75s cubic-bezier(0.16, 1, 0.3, 1) !important;
-  will-change: opacity, transform;
 }
 
 .scroll-reveal.is-revealed {
@@ -7367,7 +7365,6 @@ body.modal-open .header {
 .tab-pane.active .scroll-reveal:not(.is-revealed) {
   opacity: 0 !important;
   transform: translate3d(0, 14px, 0) !important;
-  will-change: opacity, transform;
   transition:
     opacity 300ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 300ms cubic-bezier(0.22, 1, 0.36, 1) !important;
@@ -9100,5 +9097,28 @@ body.has-home-footer main.container {
   .home-footer-section h2,
   .home-footer-section h3 {
     color: #000000 !important;
+  }
+}
+
+/* Beranda: marquee sponsor menghormati reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .sponsors-marquee-track {
+    animation: none !important;
+    will-change: auto !important;
+  }
+}
+
+/* Marquee sponsor dijeda saat slide di luar layar */
+#sponsorsShowcaseBar.is-offscreen .sponsors-marquee-track {
+  animation-play-state: paused !important;
+  will-change: auto !important;
+}
+
+/* Mobile: kicker slide tanpa backdrop-filter demi 60fps */
+@media (max-width: 980px) {
+  .slide-kicker-pill {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgba(15, 23, 42, 0.92) !important;
   }
 }

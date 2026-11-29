@@ -1713,6 +1713,7 @@ var app = window.app = Object.assign(window.app || {}, {
       try { this.initNetworkStatusListeners(); } catch (e) { console.warn("Network init:", e); }
       try { this.initScrollReveal(); } catch (e) { console.warn("ScrollReveal init:", e); }
       try { this.initHomeSlideNavigation(); } catch (e) { console.warn("SlideNav init:", e); }
+      try { this.initHomeVisibilityObservers(); } catch (e) { console.warn("HomeObservers init:", e); }
       try { this.updateFloatingLiveNotice(); } catch (e) { console.warn("FloatingLive init:", e); }
 
       // Lazy-load modul Panitia hanya jika URL menargetkan panitia/admin atau sudah ada sesi login aktif
@@ -3554,11 +3555,7 @@ var app = window.app = Object.assign(window.app || {}, {
       entries.forEach(entry => {
         if (entry.isIntersecting) {
           entry.target.classList.add("is-revealed");
-          if (entry.target.classList.contains("home-slide-section")) {
-            this.updateActiveSlideNav(entry.target.id);
-          } else {
-            observer.unobserve(entry.target);
-          }
+          observer.unobserve(entry.target);
         }
       });
     }, {
@@ -3581,6 +3578,34 @@ var app = window.app = Object.assign(window.app || {}, {
     dots.forEach(dot => {
       dot.classList.toggle("active", dot.dataset.target === slideId);
     });
+  },
+
+  // Observer ringan untuk beranda: jeda marquee di luar layar + dot nav yang akurat
+  initHomeVisibilityObservers() {
+    if (!("IntersectionObserver" in window)) return;
+
+    const sponsorBar = document.getElementById("sponsorsShowcaseBar");
+    if (sponsorBar) {
+      new IntersectionObserver((entries) => {
+        sponsorBar.classList.toggle("is-offscreen", !entries[0].isIntersecting);
+      }, { rootMargin: "120px 0px" }).observe(sponsorBar);
+    }
+
+    // Dot aktif = slide yang melewati garis tengah layar
+    const slides = document.querySelectorAll("#pane-home .home-slide-section, #homeChampionsSection");
+    if (!slides.length) return;
+    const navObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting && entry.target.id) this.updateActiveSlideNav(entry.target.id);
+      });
+    }, { rootMargin: "-45% 0px -45% 0px" });
+    slides.forEach((el) => navObserver.observe(el));
+  },
+
+  // Tampilkan/sembunyikan satu dot nav slide
+  _toggleSlideDot(targetId, visible) {
+    const dot = document.querySelector('.slide-nav-dot[data-target="' + targetId + '"]');
+    if (dot) dot.style.display = visible ? "" : "none";
   },
 
   initHomeSlideNavigation() {
@@ -5265,9 +5290,11 @@ var app = window.app = Object.assign(window.app || {}, {
       } else {
         mvpSection.style.display = "none";
       }
+      this._toggleSlideDot("mvpSpotlightSection", isAdmin);
       return;
     }
 
+    this._toggleSlideDot("mvpSpotlightSection", true);
     mvpSection.style.display = "block";
     if (emptyNotice) emptyNotice.style.display = "none";
     if (carouselWrapper) carouselWrapper.style.display = "block";
