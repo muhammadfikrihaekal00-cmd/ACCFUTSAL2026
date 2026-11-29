@@ -2290,11 +2290,14 @@ textarea:focus {
   border: 2px solid #f59e0b !important;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 24px rgba(245, 158, 11, 0.22) !important;
   color: #f8fafc !important;
+  padding: 8px 12px !important;
+  min-height: 0 !important;
 }
 
 .champ-banner-tag {
   background: #f59e0b !important;
   color: #060a17 !important;
+  margin-bottom: 5px !important;
 }
 
 .champ-podium-label {
@@ -2303,10 +2306,36 @@ textarea:focus {
 
 .champ-school-title {
   color: #ffffff !important;
+  font-size: 0.94rem !important;
+  line-height: 1.2 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  word-break: break-word !important;
 }
 
 .champ-school-sub {
   color: #cbd5e1 !important;
+}
+
+.champ-podium-pills {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 4px !important;
+  margin-top: 6px !important;
+  padding-top: 6px !important;
+}
+
+.champ-pill {
+  flex: none !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  font-size: 0.7rem !important;
+  line-height: 1.25 !important;
+  padding: 3px 8px !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
 }
 
 .champ-pill-silver {
@@ -2324,7 +2353,7 @@ textarea:focus {
 /* Bracket Tree Anti-Overlap Locks (Mencegah Podium / Final / Juara 3 Melebar ke Kolom Semifinal 2) */
 .bracket-tree-container {
   width: max-content !important;
-  min-width: 1290px !important;
+  min-width: 1314px !important;
 }
 
 .bracket-header-cell {
@@ -2334,7 +2363,7 @@ textarea:focus {
 .bracket-header-cell.col-final,
 .bracket-col-final,
 .bracket-col-center {
-  width: 300px !important;
+  width: 324px !important;
 }
 
 .bracket-col-final,

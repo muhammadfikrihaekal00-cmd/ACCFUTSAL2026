@@ -410,22 +410,35 @@ async function run() {
     assert(podiumContrast.tagLumDiff > 0.35, 'Badge BAGAN KHUSUS JUARA 1 berkontras gelap di atas emas');
 
     // Verify zero overlap between Center Column (Podium / Final / 3rd) and Semifinal 2 card
+    // + verify Champion 1, 2, 3 names are not truncated with ellipsis
     const bracketGeometry = await page.evaluate(() => {
       const podium = document.querySelector('#bracketTree .bracket-champion-podium-card').getBoundingClientRect();
       const finalCard = document.querySelector('#bracketTree [data-match-id="FINAL_SMP"]').getBoundingClientRect();
       const thirdCard = document.querySelector('#bracketTree [data-match-id="3RD_SMP"]').getBoundingClientRect();
       const sf2Card = document.querySelector('#bracketTree [data-match-id="SF2_SMP"]').getBoundingClientRect();
+      const j1 = document.querySelector('#bracketTree .champ-school-title');
+      const j2 = document.querySelector('#bracketTree .champ-pill-silver');
+      const j3 = document.querySelector('#bracketTree .champ-pill-bronze');
       return {
         podiumRight: Math.round(podium.right),
         finalRight: Math.round(finalCard.right),
         thirdRight: Math.round(thirdCard.right),
-        sf2Left: Math.round(sf2Card.left)
+        sf2Left: Math.round(sf2Card.left),
+        j1Truncated: j1 ? (j1.scrollWidth > j1.clientWidth + 1) : true,
+        j2Truncated: j2 ? (j2.scrollWidth > j2.clientWidth + 1) : true,
+        j3Truncated: j3 ? (j3.scrollWidth > j3.clientWidth + 1) : true,
+        j2Top: j2 ? Math.round(j2.getBoundingClientRect().top) : 0,
+        j3Top: j3 ? Math.round(j3.getBoundingClientRect().top) : 0
       };
     });
     assert(bracketGeometry.podiumRight < bracketGeometry.sf2Left, `Podium (${bracketGeometry.podiumRight}) tidak boleh menabrak SF2 (${bracketGeometry.sf2Left})`);
     assert(bracketGeometry.finalRight < bracketGeometry.sf2Left, `Grand Final (${bracketGeometry.finalRight}) tidak boleh tertutup SF2 (${bracketGeometry.sf2Left})`);
     assert(bracketGeometry.thirdRight < bracketGeometry.sf2Left, `Juara 3 (${bracketGeometry.thirdRight}) tidak boleh menabrak SF2 (${bracketGeometry.sf2Left})`);
-    console.log('✓ Knockout bracket penalty rendering, winner advancement, podium contrast & zero-overlap verified');
+    assert.equal(bracketGeometry.j1Truncated, false, 'Nama Juara 1 tampil utuh tanpa terpotong');
+    assert.equal(bracketGeometry.j2Truncated, false, 'Nama Juara 2 tampil utuh tanpa terpotong');
+    assert.equal(bracketGeometry.j3Truncated, false, 'Nama Juara 3 tampil utuh tanpa terpotong');
+    assert(bracketGeometry.j3Top > bracketGeometry.j2Top, 'Pill Juara 2 & Juara 3 tersusun vertikal penuh lebar card');
+    console.log('✓ Knockout bracket penalty rendering, winner advancement, full podium names & zero-overlap verified');
 
     // TEST 5: Filter Kategori SMP vs SD
     await page.evaluate(() => window.app.setCategory('SD'));
