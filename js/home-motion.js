@@ -321,10 +321,17 @@
     if (homeIsActive()) enter();
   }
 
-  // Dipakai app.js: gulir lewat Lenis jika sedang aktif
+  // Dipakai app.js: gulir lewat Lenis agar tiap slide berhenti tepat di tengah tampilan desktop
   function scrollToEl(el) {
     if (!state.lenis || !el) return false;
-    state.lenis.scrollTo(el, { offset: -HEADER_OFFSET, duration: 1.1 });
+    var visibleH = Math.max(0, window.innerHeight - HEADER_OFFSET);
+    var elH = el.getBoundingClientRect().height;
+    var extra = (el.id !== "homeHeroFullscreen" && elH < visibleH)
+      ? Math.round((visibleH - elH) / 2)
+      : 0;
+    var sp = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    var neededOffset = (HEADER_OFFSET + extra) - sp;
+    state.lenis.scrollTo(el, { offset: -neededOffset, duration: 1.05 });
     return true;
   }
 

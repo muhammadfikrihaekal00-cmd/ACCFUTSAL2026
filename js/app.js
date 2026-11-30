@@ -3616,7 +3616,8 @@ var app = window.app = Object.assign(window.app || {}, {
         const targetEl = document.getElementById(targetId);
         if (targetEl) {
           if (!(window.HomeMotion && window.HomeMotion.scrollTo(targetEl))) {
-            targetEl.scrollIntoView({ behavior: "smooth", block: "start" });
+            var blockMode = (window.innerWidth >= 981 && targetId !== "homeHeroFullscreen") ? "center" : "start";
+            targetEl.scrollIntoView({ behavior: "smooth", block: blockMode });
           }
           this.updateActiveSlideNav(targetId);
         }
@@ -3628,7 +3629,8 @@ var app = window.app = Object.assign(window.app || {}, {
     const target = document.getElementById("homeStatsShowcase");
     if (target) {
       if (!(window.HomeMotion && window.HomeMotion.scrollTo(target))) {
-        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        var blockMode = window.innerWidth >= 981 ? "center" : "start";
+        target.scrollIntoView({ behavior: "smooth", block: blockMode });
       }
     }
   },
