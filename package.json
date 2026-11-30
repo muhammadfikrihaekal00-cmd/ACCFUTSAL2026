@@ -5,7 +5,8 @@
   "description": "ACC Al-Fayyadh Champions Cup 2026 Portal",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node scripts/smoke-test.mjs"
+    "test": "node scripts/smoke-test.mjs",
+    "verify:fx": "node scripts/verify-scroll-fx.mjs"
   },
   "repository": {
     "type": "git",
