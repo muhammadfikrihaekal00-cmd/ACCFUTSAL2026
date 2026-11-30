@@ -28,6 +28,10 @@
     return !!(c && c.saveData);
   }
 
+  function useReducedMotion() {
+    return mqReduce.matches || saveData();
+  }
+
   function homeIsActive() {
     var p = document.getElementById("pane-home");
     return !!(p && p.classList.contains("active"));
@@ -63,13 +67,127 @@
     else setTimeout(fn, 400);
   }
 
+  // ---------- CosmicReveal: scroll-reveal ringan (transform & opacity saja) ----------
+  function cosmicReveal(triggerEl, itemSelector, opts) {
+    var M = window.Motion;
+    if (!M || !triggerEl || useReducedMotion()) return;
+    opts = opts || {};
+    var y = typeof opts.y === "number" ? opts.y : 20;
+    var staggerMs = typeof opts.staggerMs === "number" ? opts.staggerMs : 70;
+    var duration = typeof opts.duration === "number" ? opts.duration : 0.46;
+
+    var rawItems = itemSelector
+      ? Array.prototype.slice.call(triggerEl.querySelectorAll(itemSelector))
+      : [triggerEl];
+    var items = rawItems.filter(function (el) {
+      return el && !el.classList.contains("scroll-reveal")
+        && el.dataset.cosmicRevealed !== "1"
+        && el.dataset.cosmicPending !== "1";
+    });
+    if (!items.length) return;
+
+    // Jangan sembunyikan bagian yang sudah terlewati di atas viewport
+    var rect = triggerEl.getBoundingClientRect();
+    if (rect.bottom < 0) {
+      items.forEach(function (el) { el.dataset.cosmicRevealed = "1"; });
+      return;
+    }
+
+    var activeAnims = [];
+    var revealed = false;
+
+    items.forEach(function (el) {
+      el.dataset.cosmicPending = "1";
+      el.style.opacity = "0";
+      el.style.transform = "translate3d(0, " + y + "px, 0)";
+      el.style.willChange = "transform, opacity";
+    });
+
+    function clearEl(el, markDone) {
+      delete el.dataset.cosmicPending;
+      if (markDone) el.dataset.cosmicRevealed = "1";
+      el.style.opacity = "";
+      el.style.transform = "";
+      el.style.willChange = "";
+    }
+
+    var stop = M.inView(triggerEl, function () {
+      if (revealed) return;
+      revealed = true;
+      stop();
+
+      items.forEach(function (el, idx) {
+        var anim = M.animate(
+          el,
+          {
+            opacity: [0, 1],
+            transform: ["translate3d(0, " + y + "px, 0)", "translate3d(0, 0, 0)"]
+          },
+          {
+            duration: duration,
+            delay: (idx * staggerMs) / 1000,
+            ease: [0.22, 1, 0.36, 1]
+          }
+        );
+        activeAnims.push(anim);
+        var donePromise = anim && (anim.finished || anim);
+        if (donePromise && typeof donePromise.then === "function") {
+          donePromise.then(function () { clearEl(el, true); }, function () { clearEl(el, true); });
+        } else {
+          setTimeout(function () { clearEl(el, true); }, Math.round(duration * 1000 + idx * staggerMs + 60));
+        }
+      });
+    }, { amount: "some" });
+
+    state.cleanups.push(function () {
+      stop();
+      activeAnims.forEach(function (a) {
+        try { if (a && typeof a.cancel === "function") a.cancel(); } catch (e) { /* abaikan */ }
+      });
+      items.forEach(function (el) { clearEl(el, false); });
+    });
+  }
+
+  function observeCosmic(container, itemSelector, opts) {
+    if (!container || useReducedMotion()) return;
+    cosmicReveal(container, itemSelector, opts);
+    if (typeof MutationObserver === "undefined") return;
+    var obs = new MutationObserver(function () {
+      cosmicReveal(container, itemSelector, opts);
+    });
+    obs.observe(container, { childList: true });
+    state.cleanups.push(function () { obs.disconnect(); });
+  }
+
   // ---------- Tingkat HEMAT: Motion ----------
   function startLite() {
     var M = window.Motion;
     var pane = document.getElementById("pane-home");
-    if (!M || !pane) return;
+    if (!M || !pane || useReducedMotion()) return;
 
-    // 1) Count-up angka statistik, sekali saat slide terlihat
+    // 1) CosmicReveal pada section & kartu di bawah Hero (once: true, amount: "some")
+    var statsGrid = pane.querySelector("#homeStatsShowcase .hero-quick-stats");
+    if (statsGrid) cosmicReveal(statsGrid, ".stat-pill", { y: 20, staggerMs: 70 });
+
+    var champsContainer = document.getElementById("homeChampionsContainer");
+    if (champsContainer) observeCosmic(champsContainer, ".hc-podium > .hc-step", { y: 20, staggerMs: 75 });
+
+    var momentsWrap = pane.querySelector("#accMomentsContainer .moments-carousel-wrapper");
+    if (momentsWrap) cosmicReveal(momentsWrap, null, { y: 20, staggerMs: 0 });
+
+    var mvpTrack = document.getElementById("mvpCarouselTrack");
+    if (mvpTrack) observeCosmic(mvpTrack, ".mvp-carousel-slide", { y: 20, staggerMs: 70 });
+
+    var sponsorsWrap = pane.querySelector("#sponsorsShowcaseBar .sponsors-dual-tier-container");
+    if (sponsorsWrap) cosmicReveal(sponsorsWrap, null, { y: 20, staggerMs: 0 });
+
+    var saranForm = pane.querySelector("#homeSaranSection .saran-form");
+    if (saranForm) cosmicReveal(saranForm, null, { y: 20, staggerMs: 0 });
+
+    var footerContent = document.getElementById("homeFooterContent");
+    if (footerContent) observeCosmic(footerContent, ".home-footer-main > *", { y: 20, staggerMs: 65 });
+
+    // 2) Count-up angka statistik, sekali saat slide terlihat
     pane.querySelectorAll("#homeStatsShowcase .stat-val").forEach(function (el) {
       var end = parseInt(el.textContent, 10);
       if (!isFinite(end) || end <= 0) return;
@@ -89,7 +207,7 @@
       });
     });
 
-    // 2) Hero memudar saat di-scroll (GPU jika ScrollTimeline didukung)
+    // 3) Hero memudar saat di-scroll (GPU jika ScrollTimeline didukung)
     var hero = document.getElementById("homeHeroFullscreen");
     var stack = hero && hero.querySelector(".hero-identity-stack");
     if (stack && (mqFull.matches || window.ScrollTimeline)) {
@@ -151,13 +269,6 @@
             });
           });
 
-          // Kartu statistik masuk bertahap
-          gsap.from("#homeStatsShowcase .stat-pill", {
-            y: 32, opacity: 0, duration: 0.6, ease: "power3.out", stagger: 0.1,
-            clearProps: "opacity,transform",
-            scrollTrigger: { trigger: "#homeStatsShowcase .hero-quick-stats", start: "top 85%", once: true }
-          });
-
           // Parallax halus emblem hero
           var emblem = document.querySelector("#homeHeroFullscreen .hero-emblem-wrap");
           if (emblem) {
@@ -181,7 +292,7 @@
 
   // ---------- Siklus hidup ----------
   function enter() {
-    if (state.active || mqReduce.matches || saveData()) return;
+    if (state.active || useReducedMotion()) return;
     state.active = true;
     var token = ++state.token;
     whenIdle(function () {
@@ -223,7 +334,13 @@
     return true;
   }
 
-  window.HomeMotion = { enter: enter, leave: leave, scrollTo: scrollToEl, scrollTop: scrollTop };
+  window.HomeMotion = {
+    enter: enter,
+    leave: leave,
+    scrollTo: scrollToEl,
+    scrollTop: scrollTop,
+    cosmicReveal: cosmicReveal
+  };
 
   [mqReduce, mqFull].forEach(function (mq) {
     if (mq.addEventListener) mq.addEventListener("change", restart);

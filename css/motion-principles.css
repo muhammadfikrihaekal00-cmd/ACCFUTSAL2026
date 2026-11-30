@@ -13,12 +13,10 @@
   --mp-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 
   /* 2. SPRING — kurva pegas fisika modern linear() dengan fallback cubic-bezier */
-  --mp-spring: linear(
-    0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%,
-    1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%,
-    1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%,
-    0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1
-  );
+  --mp-spring: linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%,
+      1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%,
+      1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%,
+      0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1);
   --mp-stagger: 45ms;
 }
 
@@ -29,6 +27,73 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+
+  /* ==========================================================================
+     0. HERO ENTRANCE — stagger fade-up teks & subtle scale kartu emblem
+        Berjalan sekali saat muat awal; fill-mode backwards melepas lock
+        transform segera setelah selesai agar parallax scroll tetap mulus.
+     ========================================================================== */
+  @keyframes mp-hero-fade-up {
+    from {
+      opacity: 0.01;
+      translate: 0 20px;
+    }
+
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+
+  @keyframes mp-hero-emblem-in {
+    from {
+      opacity: 0.01;
+      scale: 0.94;
+      translate: 0 14px;
+    }
+
+    to {
+      opacity: 1;
+      scale: 1;
+      translate: 0 0;
+    }
+  }
+
+  #homeHeroFullscreen .hero-details>* {
+    animation: mp-hero-fade-up 480ms var(--mp-ease-out) backwards;
+  }
+
+  #homeHeroFullscreen .hero-emblem-wrap {
+    animation: mp-hero-emblem-in 560ms var(--mp-ease-out) 90ms backwards;
+  }
+
+  @supports (animation-delay: calc(sibling-index() * 0.1s)) {
+    #homeHeroFullscreen .hero-details>* {
+      animation-delay: calc((sibling-index() - 1) * 70ms);
+    }
+  }
+
+  @supports not (animation-delay: calc(sibling-index() * 0.1s)) {
+    #homeHeroFullscreen .hero-details> :nth-child(1) {
+      animation-delay: 0ms;
+    }
+
+    #homeHeroFullscreen .hero-details> :nth-child(2) {
+      animation-delay: 70ms;
+    }
+
+    #homeHeroFullscreen .hero-details> :nth-child(3) {
+      animation-delay: 140ms;
+    }
+
+    #homeHeroFullscreen .hero-details> :nth-child(4) {
+      animation-delay: 210ms;
+    }
+
+    #homeHeroFullscreen .hero-details> :nth-child(5) {
+      animation-delay: 280ms;
+    }
+  }
 
   /* ==========================================================================
      1. EASING — transisi deselerasi halus pada navigasi dan tautan interaktif
@@ -81,6 +146,7 @@
       scale: 0.94;
       translate: 0 12px;
     }
+
     to {
       scale: 1;
       translate: 0 0;
@@ -88,8 +154,13 @@
   }
 
   @keyframes mp-modal-fade {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
   }
 
   .modal-overlay.active .modal-content {
@@ -141,7 +212,8 @@
   }
 
   /* ==========================================================================
-     5. STAGGER — kemunculan berurutan baris klasemen & slot podium
+     5. STAGGER — kemunculan berurutan baris klasemen
+        (Podium juara di Beranda ditangani CosmicReveal saat masuk viewport)
         Menggunakan sibling-index() di dalam @supports literal time + fallback :nth-child()
      ========================================================================== */
   @keyframes mp-stagger-rise {
@@ -149,43 +221,51 @@
       opacity: 0;
       translate: 0 10px;
     }
+
     to {
       opacity: 1;
       translate: 0 0;
     }
   }
 
-  #homeChampionsContainer .hc-podium > .hc-step .hc-team,
   #groupsStandingsContainer .standings-table tbody tr {
     animation: mp-stagger-rise 320ms var(--mp-ease-out) both;
   }
 
   @supports (animation-delay: calc(sibling-index() * 0.1s)) {
-    #homeChampionsContainer .hc-podium > .hc-step {
-      --mp-idx: sibling-index();
-    }
-
-    #homeChampionsContainer .hc-podium > .hc-step .hc-team {
-      animation-delay: calc((var(--mp-idx, 1) - 1) * 65ms);
-    }
-
     #groupsStandingsContainer .standings-table tbody tr {
       animation-delay: calc(min(sibling-index(), 7) * var(--mp-stagger));
     }
   }
 
   @supports not (animation-delay: calc(sibling-index() * 0.1s)) {
-    #homeChampionsContainer .hc-podium > .hc-step:nth-child(1) .hc-team { animation-delay: 0ms; }
-    #homeChampionsContainer .hc-podium > .hc-step:nth-child(2) .hc-team { animation-delay: 65ms; }
-    #homeChampionsContainer .hc-podium > .hc-step:nth-child(3) .hc-team { animation-delay: 130ms; }
+    #groupsStandingsContainer .standings-table tbody tr:nth-child(1) {
+      animation-delay: 45ms;
+    }
 
-    #groupsStandingsContainer .standings-table tbody tr:nth-child(1) { animation-delay: 45ms; }
-    #groupsStandingsContainer .standings-table tbody tr:nth-child(2) { animation-delay: 90ms; }
-    #groupsStandingsContainer .standings-table tbody tr:nth-child(3) { animation-delay: 135ms; }
-    #groupsStandingsContainer .standings-table tbody tr:nth-child(4) { animation-delay: 180ms; }
-    #groupsStandingsContainer .standings-table tbody tr:nth-child(5) { animation-delay: 225ms; }
-    #groupsStandingsContainer .standings-table tbody tr:nth-child(6) { animation-delay: 270ms; }
-    #groupsStandingsContainer .standings-table tbody tr:nth-child(n + 7) { animation-delay: 315ms; }
+    #groupsStandingsContainer .standings-table tbody tr:nth-child(2) {
+      animation-delay: 90ms;
+    }
+
+    #groupsStandingsContainer .standings-table tbody tr:nth-child(3) {
+      animation-delay: 135ms;
+    }
+
+    #groupsStandingsContainer .standings-table tbody tr:nth-child(4) {
+      animation-delay: 180ms;
+    }
+
+    #groupsStandingsContainer .standings-table tbody tr:nth-child(5) {
+      animation-delay: 225ms;
+    }
+
+    #groupsStandingsContainer .standings-table tbody tr:nth-child(6) {
+      animation-delay: 270ms;
+    }
+
+    #groupsStandingsContainer .standings-table tbody tr:nth-child(n + 7) {
+      animation-delay: 315ms;
+    }
   }
 
   /* ==========================================================================
@@ -193,8 +273,15 @@
         Pakai properti individual `translate` agar tidak bentrok dengan `scale` hover.
      ========================================================================== */
   @keyframes mp-float-gentle {
-    0%, 100% { translate: 0 0; }
-    50% { translate: 0 -5px; }
+
+    0%,
+    100% {
+      translate: 0 0;
+    }
+
+    50% {
+      translate: 0 -5px;
+    }
   }
 
   #homeHeroFullscreen .hero-emblem-badge {
@@ -210,8 +297,13 @@
         Nol permintaan jaringan baru, 100% sesuai CSP img-src data:.
      ========================================================================== */
   @keyframes mp-ball-sprite {
-    from { background-position: 0 0; }
-    to { background-position: -84px 0; }
+    from {
+      background-position: 0 0;
+    }
+
+    to {
+      background-position: -84px 0;
+    }
   }
 
   #homeStatsShowcase .slide-kicker-dot {
@@ -232,12 +324,10 @@
         pada bilah progres gulir, murni compositor (transform + opacity).
      ========================================================================== */
   #scrollProgressBar {
-    background: linear-gradient(
-      90deg,
-      rgba(217, 155, 38, 0.14) 0%,
-      rgba(217, 155, 38, 0.65) 72%,
-      #f3f5f8 100%
-    ) !important;
+    background: linear-gradient(90deg,
+        rgba(217, 155, 38, 0.14) 0%,
+        rgba(217, 155, 38, 0.65) 72%,
+        #f3f5f8 100%) !important;
   }
 
   .hero-primary-cta,
@@ -254,12 +344,10 @@
     position: absolute;
     inset: 0;
     width: 42%;
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(255, 255, 255, 0.34) 50%,
-      transparent 100%
-    );
+    background: linear-gradient(90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.34) 50%,
+        transparent 100%);
     transform: translateX(-160%) skewX(-22deg);
     opacity: 0;
     pointer-events: none;
@@ -270,9 +358,11 @@
       transform: translateX(-160%) skewX(-22deg);
       opacity: 0;
     }
+
     25% {
       opacity: 1;
     }
+
     100% {
       transform: translateX(320%) skewX(-22deg);
       opacity: 0;
@@ -294,6 +384,7 @@
       scale: 0.9;
       opacity: 0.7;
     }
+
     100% {
       scale: 2.1;
       opacity: 0;
