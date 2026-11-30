@@ -7153,8 +7153,7 @@ body.mobile-menu-active .mobile-menu-content {
 .scroll-reveal.is-revealed .match-card,
 .scroll-reveal.is-revealed .school-card,
 .scroll-reveal.is-revealed .sponsor-card-primary,
-.scroll-reveal.is-revealed .sponsor-card-secondary,
-.scroll-reveal.is-revealed .stat-pill {
+.scroll-reveal.is-revealed .sponsor-card-secondary {
   animation: none !important;
 }
 
