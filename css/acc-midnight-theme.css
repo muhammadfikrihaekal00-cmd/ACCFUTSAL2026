@@ -9168,423 +9168,389 @@ html.home-lenis body.snap-scroll-active {
 }
 
 /* ============================================================================
-   DESIGN.MD FASE 1 & 2 — NIGHT ARENA EDITORIAL (HERO SPLIT + STATS SCOREBOARD)
+   DESIGN.MD FASE 1 & 2 — NIGHT ARENA EDITORIAL (DESKTOP >= 981px ONLY)
+   Mobile (<= 980px) tetap mempertahankan tampilan sebelumnya secara penuh.
    ============================================================================ */
 
-/* Fase 1: Matikan animasi dekoratif infinite dan aura neon lama */
-.ambient-mesh-bg,
-.hero-emblem-wrap::before,
-.acc-moments-section::before {
-  display: none !important;
-  animation: none !important;
-}
-
-/* Fase 2: Ritme jarak tunggal beranda tanpa margin-bottom 80px acak */
-#pane-home>#homeHeroFullscreen,
-#pane-home>#homeStatsShowcase {
-  margin-bottom: clamp(1.5rem, 4vw, 2.5rem) !important;
-}
-
-/* Fase 2: Hero Broadcast Split Asimetris (#homeHeroFullscreen) */
-#homeHeroFullscreen.hero-card {
-  max-width: 1120px !important;
-  min-height: calc(100svh - 88px) !important;
-  min-height: calc(100dvh - 88px) !important;
-  padding: clamp(2rem, 6vh, 4.5rem) clamp(1rem, 3vw, 2rem) !important;
-  text-align: left !important;
-  justify-content: center !important;
-  align-items: center !important;
-}
-
-#homeHeroFullscreen .hero-identity-stack {
-  width: 100% !important;
-  max-width: 1080px !important;
-  display: grid !important;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr) !important;
-  align-items: center !important;
-  gap: clamp(1.5rem, 4.5vw, 4rem) !important;
-}
-
-#homeHeroFullscreen .hero-details {
-  order: 1 !important;
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: flex-start !important;
-  text-align: left !important;
-  gap: 16px !important;
-  min-width: 0 !important;
-}
-
-#homeHeroFullscreen .hero-emblem-wrap {
-  order: 2 !important;
-  justify-self: end !important;
-  width: min(100%, 340px) !important;
-  padding: clamp(1.75rem, 4vw, 2.75rem) !important;
-  background: #121620 !important;
-  border: 1px solid rgba(243, 245, 248, 0.10) !important;
-  border-radius: 18px !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  box-shadow: 0 18px 40px rgba(6, 9, 15, 0.42) !important;
-  box-sizing: border-box !important;
-}
-
-#homeHeroFullscreen .hero-emblem-badge {
-  width: clamp(128px, 14vw, 176px) !important;
-  height: auto !important;
-  aspect-ratio: 142 / 201 !important;
-  animation: none !important;
-  filter: drop-shadow(0 12px 24px rgba(6, 9, 15, 0.55)) !important;
-}
-
-.hero-edition-label {
-  margin: 0 !important;
-  font-family: var(--font-mono) !important;
-  font-size: 0.78rem !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.08em !important;
-  text-transform: uppercase !important;
-  color: #d99b26 !important;
-}
-
-#homeHeroFullscreen .hero-title {
-  font-family: var(--font-display) !important;
-  font-size: clamp(2rem, 1.15rem + 2.8vw, 3.5rem) !important;
-  font-weight: 800 !important;
-  line-height: 1.08 !important;
-  letter-spacing: -0.025em !important;
-  color: #f3f5f8 !important;
-  background: none !important;
-  -webkit-background-clip: border-box !important;
-  background-clip: border-box !important;
-  -webkit-text-fill-color: #f3f5f8 !important;
-  text-wrap: balance !important;
-  margin: 0 !important;
-}
-
-#homeHeroFullscreen #heroSub {
-  color: #9ba3b5 !important;
-  font-family: var(--font-main) !important;
-  font-size: clamp(0.95rem, 0.88rem + 0.35vw, 1.125rem) !important;
-  line-height: 1.6 !important;
-  max-width: 52ch !important;
-  text-wrap: pretty !important;
-  margin: 0 !important;
-}
-
-#homeHeroFullscreen .hero-meta {
-  width: 100% !important;
-  justify-content: flex-start !important;
-  gap: 10px 14px !important;
-  margin-top: 6px !important;
-  padding-top: 14px !important;
-  border-top: 1px solid rgba(243, 245, 248, 0.10) !important;
-  color: #f3f5f8 !important;
-  font-family: var(--font-mono) !important;
-  font-size: clamp(0.78rem, 0.72rem + 0.28vw, 0.88rem) !important;
-  font-weight: 500 !important;
-}
-
-#homeHeroFullscreen .hero-meta-dot {
-  color: #d99b26 !important;
-}
-
-.hero-cta-row {
-  display: flex !important;
-  align-items: center !important;
-  margin-top: 6px !important;
-}
-
-.hero-primary-cta {
-  appearance: none !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  min-block-size: 46px !important;
-  padding: 12px 22px !important;
-  border-radius: 10px !important;
-  border: 1px solid #d99b26 !important;
-  background: #d99b26 !important;
-  color: #0b0e14 !important;
-  font-family: var(--font-main) !important;
-  font-size: 0.9375rem !important;
-  font-weight: 700 !important;
-  line-height: 1.2 !important;
-  cursor: pointer !important;
-  box-shadow: none !important;
-  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms cubic-bezier(0.22, 1, 0.36, 1) !important;
-}
-
-.hero-primary-cta:hover {
-  background: #be841a !important;
-  border-color: #be841a !important;
-}
-
-.hero-primary-cta:active {
-  transform: translateY(1px) !important;
-}
-
-.hero-primary-cta:focus-visible {
-  outline: 2px solid #d99b26 !important;
-  outline-offset: 3px !important;
-}
-
-/* Fase 2: Pita Statistik Penyelenggaraan Editorial Asimetris (#homeStatsShowcase) */
-#homeStatsShowcase.home-stats-showcase-section {
-  max-width: 1120px !important;
-  min-height: auto !important;
-  padding: var(--space-section) clamp(1.25rem, 4vw, 2.75rem) !important;
-  background: #121620 !important;
-  border: 1px solid rgba(243, 245, 248, 0.08) !important;
-  border-radius: 16px !important;
-  align-items: stretch !important;
-  justify-content: center !important;
-  overflow: visible !important;
-}
-
-#homeStatsShowcase .slide-section-header {
-  align-items: flex-start !important;
-  text-align: left !important;
-  margin-bottom: var(--space-head-gap) !important;
-  gap: 10px !important;
-}
-
-#homeStatsShowcase .slide-kicker-pill {
-  background: transparent !important;
-  border: 0 !important;
-  padding: 0 !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  color: #d99b26 !important;
-  font-family: var(--font-mono) !important;
-  font-size: 0.75rem !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.1em !important;
-}
-
-#homeStatsShowcase .slide-kicker-dot {
-  width: 6px !important;
-  height: 6px !important;
-  background: #d99b26 !important;
-  box-shadow: none !important;
-}
-
-#homeStatsShowcase .slide-main-title {
-  color: #f3f5f8 !important;
-  background: none !important;
-  -webkit-text-fill-color: #f3f5f8 !important;
-  font-family: var(--font-display) !important;
-  font-size: clamp(1.5rem, 1.05rem + 2vw, 2.25rem) !important;
-  font-weight: 700 !important;
-  line-height: 1.2 !important;
-  letter-spacing: -0.02em !important;
-  text-wrap: balance !important;
-  margin: 0 !important;
-}
-
-#homeStatsShowcase .hero-quick-stats {
-  width: 100% !important;
-  max-width: none !important;
-  display: grid !important;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr) !important;
-  gap: 0 !important;
-  border-top: 1px solid rgba(243, 245, 248, 0.12) !important;
-  border-bottom: 1px solid rgba(243, 245, 248, 0.12) !important;
-}
-
-#homeStatsShowcase .stat-pill {
-  background: transparent !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-  border: 0 !important;
-  border-radius: 0 !important;
-  box-shadow: none !important;
-  padding: clamp(1.25rem, 3vw, 2rem) clamp(1rem, 2.5vw, 1.75rem) !important;
-  text-align: left !important;
-  display: flex !important;
-  flex-direction: column !important;
-  justify-content: flex-end !important;
-  gap: 8px !important;
-  overflow: visible !important;
-  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1) !important;
-}
-
-#homeStatsShowcase .stat-pill:first-child {
-  padding-left: 0 !important;
-}
-
-#homeStatsShowcase .stat-pill + .stat-pill {
-  border-left: 1px solid rgba(243, 245, 248, 0.10) !important;
-}
-
-#homeStatsShowcase .stat-pill:hover {
-  transform: none !important;
-  background: rgba(243, 245, 248, 0.03) !important;
-  box-shadow: none !important;
-}
-
-#homeStatsShowcase .stat-val {
-  font-family: var(--font-mono) !important;
-  font-variant-numeric: tabular-nums !important;
-  font-size: clamp(2rem, 1.2rem + 2.4vw, 3.25rem) !important;
-  font-weight: 700 !important;
-  line-height: 1.05 !important;
-  letter-spacing: -0.03em !important;
-  color: #f3f5f8 !important;
-  margin: 0 !important;
-}
-
-#homeStatsShowcase .stat-pill:first-child .stat-val {
-  font-size: clamp(2.5rem, 1.5rem + 3vw, 4rem) !important;
-  color: #d99b26 !important;
-}
-
-#homeStatsShowcase .stat-lbl {
-  font-family: var(--font-main) !important;
-  font-size: 0.875rem !important;
-  font-weight: 500 !important;
-  color: #9ba3b5 !important;
-  letter-spacing: 0.01em !important;
-  line-height: 1.35 !important;
-}
-
-/* Selaraskan Podium Juara dengan palet Night Arena Editorial */
-#homeChampionsSection.home-champions-section {
-  max-width: 1120px !important;
-  background: #0b0e14 !important;
-  border: 1px solid rgba(243, 245, 248, 0.08) !important;
-  border-radius: 16px !important;
-  padding-block: var(--space-section) !important;
-  contain-intrinsic-size: auto 38rem !important;
-}
-
-#homeChampionsSection .hc-title {
-  color: #f3f5f8 !important;
-  text-wrap: balance !important;
-}
-
-#homeChampionsSection .hc-subtitle {
-  color: #9ba3b5 !important;
-}
-
-#homeChampionsSection .hc-cat-switch {
-  background: #121620 !important;
-  border-color: rgba(243, 245, 248, 0.14) !important;
-}
-
-#homeChampionsSection .hc-cat-btn {
-  min-block-size: 44px !important;
-  color: #9ba3b5 !important;
-}
-
-#homeChampionsSection .hc-cat-btn.is-active {
-  background: #d99b26 !important;
-  color: #0b0e14 !important;
-}
-
-#homeChampionsSection .hc-bracket-link-btn {
-  background: #181d2a !important;
-  border-color: rgba(243, 245, 248, 0.18) !important;
-  color: #f3f5f8 !important;
-  border-radius: 10px !important;
-}
-
-#homeChampionsSection .hc-bracket-link-btn:hover {
-  background: #202738 !important;
-  border-color: #d99b26 !important;
-  color: #d99b26 !important;
-}
-
-/* Responsif Mobile-First Collapse (<= 980px & <= 768px) */
 @media (max-width: 980px) {
+  :root,
+  body,
+  body.dark-theme {
+    --bg-main: #060a17;
+    --bg-midnight: #0b132b;
+    --bg-surface: rgba(15, 23, 42, 0.68);
+    --bg-surface-elevated: rgba(15, 23, 42, 0.85);
+    --bg-card: rgba(15, 23, 42, 0.65);
+    --bg-glass: rgba(15, 23, 42, 0.72);
+    --bg-glass-strong: rgba(11, 19, 43, 0.86);
+    --border-color: rgba(255, 255, 255, 0.11);
+    --border-subtle: rgba(255, 255, 255, 0.07);
+    --primary: #f59e0b;
+    --primary-hover: #d97706;
+    --secondary: #38bdf8;
+    --accent-gold: #f59e0b;
+    --accent-gold-bright: #fbbf24;
+    --accent-emerald: #10b981;
+    --accent-red: #ef4444;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --text-subtle: #64748b;
+  }
+
+  html {
+    background-color: #060a17 !important;
+  }
+
+  body,
+  body.dark-theme {
+    background-color: #060a17 !important;
+    background-image:
+      radial-gradient(ellipse 80% 55% at 50% -8%, rgba(29, 78, 216, 0.34) 0%, rgba(15, 41, 110, 0.16) 42%, transparent 74%),
+      radial-gradient(ellipse 52% 38% at 84% 12%, rgba(245, 158, 11, 0.16) 0%, transparent 65%),
+      radial-gradient(ellipse 48% 36% at 14% 18%, rgba(220, 38, 38, 0.13) 0%, transparent 65%),
+      linear-gradient(180deg, #060a17 0%, #091126 48%, #0b132b 100%) !important;
+  }
+
+  .hero-edition-label,
+  .hero-cta-row {
+    display: none !important;
+  }
+}
+
+@media (min-width: 981px) {
+  /* Fase 1: Matikan animasi dekoratif infinite dan aura neon lama di desktop */
+  .ambient-mesh-bg,
+  .hero-emblem-wrap::before,
+  .acc-moments-section::before {
+    display: none !important;
+    animation: none !important;
+  }
+
+  /* Fase 2: Ritme jarak tunggal beranda tanpa margin-bottom 80px acak */
+  #pane-home>#homeHeroFullscreen,
+  #pane-home>#homeStatsShowcase {
+    margin-bottom: clamp(1.5rem, 4vw, 2.5rem) !important;
+  }
+
+  /* Fase 2: Hero Broadcast Split Asimetris (#homeHeroFullscreen) */
   #homeHeroFullscreen.hero-card {
-    min-height: calc(100svh - 72px) !important;
-    min-height: calc(100dvh - 72px) !important;
-    padding: clamp(1.25rem, 4vh, 2.5rem) clamp(0.75rem, 3vw, 1.25rem) !important;
-  }
-
-  #homeHeroFullscreen .hero-identity-stack {
-    grid-template-columns: 1fr !important;
-    gap: 18px !important;
-  }
-
-  #homeHeroFullscreen .hero-emblem-wrap {
-    order: 1 !important;
-    justify-self: start !important;
-    width: auto !important;
-    padding: 12px 16px !important;
-    border-radius: 14px !important;
-  }
-
-  #homeHeroFullscreen .hero-emblem-badge {
-    width: clamp(72px, 20vw, 96px) !important;
-  }
-
-  #homeHeroFullscreen .hero-details {
-    order: 2 !important;
-    gap: 12px !important;
-  }
-}
-
-@media (max-width: 768px) {
-  #homeStatsShowcase.home-stats-showcase-section {
-    padding: clamp(2.5rem, 8vw, 3.5rem) 16px !important;
-  }
-
-  #homeStatsShowcase .hero-quick-stats {
-    grid-template-columns: 1fr !important;
-  }
-
-  #homeStatsShowcase .stat-pill {
-    flex-direction: row !important;
-    align-items: baseline !important;
-    justify-content: space-between !important;
-    padding: 16px 0 !important;
-    gap: 16px !important;
-  }
-
-  #homeStatsShowcase .stat-pill + .stat-pill {
-    border-left: 0 !important;
-    border-top: 1px solid rgba(243, 245, 248, 0.10) !important;
-  }
-
-  #homeStatsShowcase .stat-pill:first-child .stat-val {
-    font-size: clamp(2.25rem, 1.6rem + 3vw, 2.75rem) !important;
-  }
-
-  #homeStatsShowcase .stat-val {
-    font-size: clamp(1.85rem, 1.4rem + 2.2vw, 2.35rem) !important;
-  }
-
-  #homeStatsShowcase .stat-lbl {
-    text-align: right !important;
-  }
-}
-
-@media (max-height: 540px) and (orientation: landscape) {
-  #homeHeroFullscreen .hero-identity-stack {
-    grid-template-columns: minmax(0, 1.4fr) auto !important;
+    max-width: 1120px !important;
+    min-height: calc(100svh - 88px) !important;
+    min-height: calc(100dvh - 88px) !important;
+    padding: clamp(2rem, 6vh, 4.5rem) clamp(1rem, 3vw, 2rem) !important;
+    text-align: left !important;
+    justify-content: center !important;
     align-items: center !important;
-    gap: 20px !important;
+  }
+
+  #homeHeroFullscreen .hero-identity-stack {
+    width: 100% !important;
+    max-width: 1080px !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr) !important;
+    align-items: center !important;
+    gap: clamp(1.5rem, 4.5vw, 4rem) !important;
   }
 
   #homeHeroFullscreen .hero-details {
     order: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    text-align: left !important;
+    gap: 16px !important;
+    min-width: 0 !important;
   }
 
   #homeHeroFullscreen .hero-emblem-wrap {
     order: 2 !important;
     justify-self: end !important;
+    width: min(100%, 340px) !important;
+    padding: clamp(1.75rem, 4vw, 2.75rem) !important;
+    background: #121620 !important;
+    border: 1px solid rgba(243, 245, 248, 0.10) !important;
+    border-radius: 18px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-shadow: 0 18px 40px rgba(6, 9, 15, 0.42) !important;
+    box-sizing: border-box !important;
+  }
+
+  #homeHeroFullscreen .hero-emblem-badge {
+    width: clamp(128px, 14vw, 176px) !important;
+    height: auto !important;
+    aspect-ratio: 142 / 201 !important;
+    animation: none !important;
+    filter: drop-shadow(0 12px 24px rgba(6, 9, 15, 0.55)) !important;
+  }
+
+  .hero-edition-label {
+    margin: 0 !important;
+    font-family: var(--font-mono) !important;
+    font-size: 0.78rem !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+    color: #d99b26 !important;
+  }
+
+  #homeHeroFullscreen .hero-title {
+    font-family: var(--font-display) !important;
+    font-size: clamp(2rem, 1.15rem + 2.8vw, 3.5rem) !important;
+    font-weight: 800 !important;
+    line-height: 1.08 !important;
+    letter-spacing: -0.025em !important;
+    color: #f3f5f8 !important;
+    background: none !important;
+    -webkit-background-clip: border-box !important;
+    background-clip: border-box !important;
+    -webkit-text-fill-color: #f3f5f8 !important;
+    text-wrap: balance !important;
+    margin: 0 !important;
+  }
+
+  #homeHeroFullscreen #heroSub {
+    color: #9ba3b5 !important;
+    font-family: var(--font-main) !important;
+    font-size: clamp(0.95rem, 0.88rem + 0.35vw, 1.125rem) !important;
+    line-height: 1.6 !important;
+    max-width: 52ch !important;
+    text-wrap: pretty !important;
+    margin: 0 !important;
+  }
+
+  #homeHeroFullscreen .hero-meta {
+    width: 100% !important;
+    justify-content: flex-start !important;
+    gap: 10px 14px !important;
+    margin-top: 6px !important;
+    padding-top: 14px !important;
+    border-top: 1px solid rgba(243, 245, 248, 0.10) !important;
+    color: #f3f5f8 !important;
+    font-family: var(--font-mono) !important;
+    font-size: clamp(0.78rem, 0.72rem + 0.28vw, 0.88rem) !important;
+    font-weight: 500 !important;
+  }
+
+  #homeHeroFullscreen .hero-meta-dot {
+    color: #d99b26 !important;
+  }
+
+  .hero-cta-row {
+    display: flex !important;
+    align-items: center !important;
+    margin-top: 6px !important;
+  }
+
+  .hero-primary-cta {
+    appearance: none !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    min-block-size: 46px !important;
+    padding: 12px 22px !important;
+    border-radius: 10px !important;
+    border: 1px solid #d99b26 !important;
+    background: #d99b26 !important;
+    color: #0b0e14 !important;
+    font-family: var(--font-main) !important;
+    font-size: 0.9375rem !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    cursor: pointer !important;
+    box-shadow: none !important;
+    transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 140ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+
+  .hero-primary-cta:hover {
+    background: #be841a !important;
+    border-color: #be841a !important;
+  }
+
+  .hero-primary-cta:active {
+    transform: translateY(1px) !important;
+  }
+
+  .hero-primary-cta:focus-visible {
+    outline: 2px solid #d99b26 !important;
+    outline-offset: 3px !important;
+  }
+
+  /* Fase 2: Pita Statistik Penyelenggaraan Editorial Asimetris (#homeStatsShowcase) */
+  #homeStatsShowcase.home-stats-showcase-section {
+    max-width: 1120px !important;
+    min-height: auto !important;
+    padding: var(--space-section) clamp(1.25rem, 4vw, 2.75rem) !important;
+    background: #121620 !important;
+    border: 1px solid rgba(243, 245, 248, 0.08) !important;
+    border-radius: 16px !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    overflow: visible !important;
+  }
+
+  #homeStatsShowcase .slide-section-header {
+    align-items: flex-start !important;
+    text-align: left !important;
+    margin-bottom: var(--space-head-gap) !important;
+    gap: 10px !important;
+  }
+
+  #homeStatsShowcase .slide-kicker-pill {
+    background: transparent !important;
+    border: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    color: #d99b26 !important;
+    font-family: var(--font-mono) !important;
+    font-size: 0.75rem !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.1em !important;
+  }
+
+  #homeStatsShowcase .slide-kicker-dot {
+    width: 6px !important;
+    height: 6px !important;
+    background: #d99b26 !important;
+    box-shadow: none !important;
+  }
+
+  #homeStatsShowcase .slide-main-title {
+    color: #f3f5f8 !important;
+    background: none !important;
+    -webkit-text-fill-color: #f3f5f8 !important;
+    font-family: var(--font-display) !important;
+    font-size: clamp(1.5rem, 1.05rem + 2vw, 2.25rem) !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    letter-spacing: -0.02em !important;
+    text-wrap: balance !important;
+    margin: 0 !important;
+  }
+
+  #homeStatsShowcase .hero-quick-stats {
+    width: 100% !important;
+    max-width: none !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr) !important;
+    gap: 0 !important;
+    border-top: 1px solid rgba(243, 245, 248, 0.12) !important;
+    border-bottom: 1px solid rgba(243, 245, 248, 0.12) !important;
+  }
+
+  #homeStatsShowcase .stat-pill {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: clamp(1.25rem, 3vw, 2rem) clamp(1rem, 2.5vw, 1.75rem) !important;
+    text-align: left !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-end !important;
+    gap: 8px !important;
+    overflow: visible !important;
+    transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+
+  #homeStatsShowcase .stat-pill:first-child {
+    padding-left: 0 !important;
+  }
+
+  #homeStatsShowcase .stat-pill + .stat-pill {
+    border-left: 1px solid rgba(243, 245, 248, 0.10) !important;
+  }
+
+  #homeStatsShowcase .stat-pill:hover {
+    transform: none !important;
+    background: rgba(243, 245, 248, 0.03) !important;
+    box-shadow: none !important;
+  }
+
+  #homeStatsShowcase .stat-val {
+    font-family: var(--font-mono) !important;
+    font-variant-numeric: tabular-nums !important;
+    font-size: clamp(2rem, 1.2rem + 2.4vw, 3.25rem) !important;
+    font-weight: 700 !important;
+    line-height: 1.05 !important;
+    letter-spacing: -0.03em !important;
+    color: #f3f5f8 !important;
+    margin: 0 !important;
+  }
+
+  #homeStatsShowcase .stat-pill:first-child .stat-val {
+    font-size: clamp(2.5rem, 1.5rem + 3vw, 4rem) !important;
+    color: #d99b26 !important;
+  }
+
+  #homeStatsShowcase .stat-lbl {
+    font-family: var(--font-main) !important;
+    font-size: 0.875rem !important;
+    font-weight: 500 !important;
+    color: #9ba3b5 !important;
+    letter-spacing: 0.01em !important;
+    line-height: 1.35 !important;
+  }
+
+  /* Selaraskan Podium Juara dengan palet Night Arena Editorial di desktop */
+  #homeChampionsSection.home-champions-section {
+    max-width: 1120px !important;
+    background: #0b0e14 !important;
+    border: 1px solid rgba(243, 245, 248, 0.08) !important;
+    border-radius: 16px !important;
+    padding-block: var(--space-section) !important;
+    contain-intrinsic-size: auto 38rem !important;
+  }
+
+  #homeChampionsSection .hc-title {
+    color: #f3f5f8 !important;
+    text-wrap: balance !important;
+  }
+
+  #homeChampionsSection .hc-subtitle {
+    color: #9ba3b5 !important;
+  }
+
+  #homeChampionsSection .hc-cat-switch {
+    background: #121620 !important;
+    border-color: rgba(243, 245, 248, 0.14) !important;
+  }
+
+  #homeChampionsSection .hc-cat-btn {
+    min-block-size: 44px !important;
+    color: #9ba3b5 !important;
+  }
+
+  #homeChampionsSection .hc-cat-btn.is-active {
+    background: #d99b26 !important;
+    color: #0b0e14 !important;
+  }
+
+  #homeChampionsSection .hc-bracket-link-btn {
+    background: #181d2a !important;
+    border-color: rgba(243, 245, 248, 0.18) !important;
+    color: #f3f5f8 !important;
+    border-radius: 10px !important;
+  }
+
+  #homeChampionsSection .hc-bracket-link-btn:hover {
+    background: #202738 !important;
+    border-color: #d99b26 !important;
+    color: #d99b26 !important;
   }
 }
 
 @media (forced-colors: active) {
+
   .hero-primary-cta,
   #homeHeroFullscreen .hero-emblem-wrap,
   #homeStatsShowcase.home-stats-showcase-section,
-  #homeStatsShowcase .stat-pill + .stat-pill {
+  #homeStatsShowcase .stat-pill+.stat-pill {
     border-color: CanvasText !important;
   }
 }
