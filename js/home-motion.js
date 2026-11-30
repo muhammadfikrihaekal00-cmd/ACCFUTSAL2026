@@ -89,11 +89,10 @@
       });
     });
 
-    // 2) Hero memudar saat di-scroll (hanya bila CSS animation-timeline: view() tidak didukung agar tidak bentrok)
-    var hasCssScrollFx = !!(window.CSS && typeof window.CSS.supports === "function" && window.CSS.supports("animation-timeline: view()"));
+    // 2) Hero memudar saat di-scroll (GPU jika ScrollTimeline didukung)
     var hero = document.getElementById("homeHeroFullscreen");
     var stack = hero && hero.querySelector(".hero-identity-stack");
-    if (!hasCssScrollFx && stack && (mqFull.matches || window.ScrollTimeline)) {
+    if (stack && (mqFull.matches || window.ScrollTimeline)) {
       var anim = M.animate(
         stack,
         {

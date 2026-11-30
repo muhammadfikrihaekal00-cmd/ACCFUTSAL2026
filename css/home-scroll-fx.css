@@ -1,297 +1,104 @@
 /* css/home-scroll-fx.css
- * Animasi scroll beranda ACC Futsal 2026, selaras dengan teknik video referensi (compositor-only):
- *  - CSS murni, tanpa JavaScript, dijalankan di compositor thread (opacity, translate, scale, rotate).
- *  - Hanya aktif bila peramban mendukung animation-timeline: view() DAN prefers-reduced-motion: no-preference.
- *  - Tidak menabrak properti opacity/transform milik .scroll-reveal: animasi diarahkan ke elemen anak
- *    serta properti individual (translate, scale, rotate).
- *  - Dimuat SETELAH css/acc-midnight-theme.css.
+ * Animasi scroll beranda ACC Futsal 2026, diadaptasi dari teknik video referensi.
+ * Aturan:
+ *  - CSS murni, tanpa JavaScript, tanpa pustaka. Dijalankan di thread compositor (opacity, translate, scale).
+ *  - Hanya aktif bila peramban mendukung animasi berbasis gulir DAN pengguna tidak meminta gerak dikurangi.
+ *    Selain itu tidak ada animasi dan semua isi tampil normal (keadaan dasar = keadaan akhir).
+ *  - Tidak menyentuh properti `opacity`/`transform` milik `.scroll-reveal` (sistem IntersectionObserver di app.js)
+ *    dan tidak memakai `filter`/`backdrop-filter`. Yang dianimasikan hanya properti transform individual
+ *    (`translate`, `scale`, `rotate`) dan `opacity` pada ELEMEN ANAK (judul, overlay), bukan pada section.
+ *  - Muat SETELAH css/acc-midnight-theme.css agar urutan cascade benar.
  */
 
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
 
     /* ------------------------------------------------------------------
-       0. Prasyarat scroller viewport: induk judul/ornamen pakai overflow: clip
-          (memotong sama seperti hidden namun TIDAK membuat scroll container lokal).
+       A. Judul slide: naik + muncul saat masuk, memudar halus saat keluar
+          (teknik video: judul meredup ketika lewat di bawah header)
        ------------------------------------------------------------------ */
-    #homeStatsShowcase,
-    #homeChampionsSection,
+    @keyframes fx-head-in  { from { opacity: 0;   translate: 0 1rem; }   to { opacity: 1;  translate: 0 0; } }
+    @keyframes fx-head-out { from { opacity: 1;   translate: 0 0; }      to { opacity: .35; translate: 0 -.75rem; } }
+
+    /* PRASYARAT: timeline `view()` memakai scroll container terdekat dari elemen sebagai acuan. Induk dengan
+       `overflow: hidden` ikut menjadi scroll container, sehingga animasi judul di dalamnya macet (progres tetap).
+       `overflow: clip` memotong sama persis tetapi BUKAN scroll container. Daftar ini harus mencakup setiap induk
+       overflow hidden/auto/scroll dari judul yang dianimasikan (cek dengan verify-scroll-fx). */
     #accMomentsContainer,
     #sponsorsShowcaseBar,
-    .sponsors-official-header,
-    #homeSaranSection,
-    #homeSaranSection .home-saran-inner {
+    .sponsors-official-header {
       overflow: clip !important;
     }
 
-    /* ------------------------------------------------------------------
-       A. Hero scroll-away parallax: konten hero memudar dan terangkat saat
-          digulir ke bawah, emblem bergerak sedikit lebih cepat (kedalaman).
-       ------------------------------------------------------------------ */
-    @keyframes fx-hero-out {
-      from {
-        opacity: 1;
-        translate: 0 0;
-        scale: 1;
-      }
-
-      to {
-        opacity: .18;
-        translate: 0 -2.5rem;
-        scale: .96;
-      }
-    }
-
-    @keyframes fx-emblem-out {
-      from {
-        translate: 0 0;
-        scale: 1;
-      }
-
-      to {
-        translate: 0 -1.5rem;
-        scale: .94;
-      }
-    }
-
-    #homeHeroFullscreen .hero-identity-stack {
-      animation: fx-hero-out linear forwards;
-      animation-timeline: view();
-      animation-range: exit 0% exit 95%;
-    }
-
-    #homeHeroFullscreen .hero-emblem-wrap {
-      animation: fx-emblem-out linear forwards;
-      animation-timeline: view();
-      animation-range: exit 0% exit 95%;
-    }
-
-    /* ------------------------------------------------------------------
-       B. Judul slide: naik + muncul saat masuk, memudar halus saat melewati
-          garis --fx-fade-line tepat di bawah header.
-       ------------------------------------------------------------------ */
-    @keyframes fx-head-in {
-      from {
-        opacity: 0;
-        translate: 0 1.25rem;
-      }
-
-      to {
-        opacity: 1;
-        translate: 0 0;
-      }
-    }
-
-    @keyframes fx-head-out {
-      from {
-        opacity: 1;
-        translate: 0 0;
-      }
-
-      to {
-        opacity: .35;
-        translate: 0 -.75rem;
-      }
-    }
-
-    #pane-home :is(.slide-main-title,
+    #pane-home :is(
+      .slide-main-title,
       .hc-title,
       .moments-main-title,
       .mvp-slide-header .section-title,
       .sponsors-official-title,
-      #saranTitle) {
+      #saranTitle
+    ) {
       animation: fx-head-in linear backwards, fx-head-out linear forwards;
+      /* Fase keluar dihitung dari garis --fx-fade-line (jarak dari tepi atas layar). Garis ini sengaja di BAWAH header
+         (header ponsel sekitar 68-76px) supaya pudarnya terlihat; kalau sama dengan tinggi header, judul baru memudar
+         setelah tertutup header dan efeknya tidak terlihat. */
       animation-timeline: view(), view(block var(--fx-fade-line, 132px) 0px);
       animation-range: entry 0% entry 40%, exit 0% exit 100%;
     }
 
     /* ------------------------------------------------------------------
-       C. Kartu Statistik & Podium Juara & Kotak Saran: masuk bertahap &
-          terangkat halus saat digulir ke layar (seperti video referensi).
+       C. Carousel horizontal (Momen Laga, MVP): kartu yang mengintip di tepi
+          mengecil dan meredup, kartu utama penuh (teknik video: "coverflow").
+          Bekerja untuk snap start maupun center karena hanya fase masuk/keluar.
+          - Kartu: `scale` (properti individual; tidak bentrok dengan `transform` milik app).
+          - Redup: `opacity` pada ANAK kartu, memakai timeline bernama milik kartu. Alasannya:
+              (1) `.scroll-reveal.is-revealed { opacity: 1 !important }` mengalahkan animasi opacity pada kartu itu sendiri;
+              (2) animasi berbasis gulir pada ::after dihitung dengan posisi yang salah di Chrome (diuji), jangan dipakai.
        ------------------------------------------------------------------ */
-    @keyframes fx-pop-in {
-      from {
-        opacity: 0;
-        translate: 0 2.25rem;
-        scale: .92;
-      }
+    @keyframes fx-card-in   { from { scale: .92; }   to { scale: 1; } }
+    @keyframes fx-card-out  { from { scale: 1; }     to { scale: .92; } }
+    @keyframes fx-dim-in    { from { opacity: .45; } to { opacity: 1; } }
+    @keyframes fx-dim-out   { from { opacity: 1; }   to { opacity: .45; } }
 
-      to {
-        opacity: 1;
-        translate: 0 0;
-        scale: 1;
-      }
-    }
-
-    #homeStatsShowcase .stat-pill {
-      animation: fx-pop-in linear backwards;
-      animation-timeline: view();
-      animation-range: entry 0% entry 36%;
-    }
-
-    #homeStatsShowcase .stat-pill:nth-child(2) {
-      animation-range: entry 8% entry 44%;
-    }
-
-    #homeStatsShowcase .stat-pill:nth-child(3) {
-      animation-range: entry 16% entry 52%;
-    }
-
-    #homeChampionsSection .hc-step {
-      animation: fx-pop-in linear backwards;
-      animation-timeline: view();
-      animation-range: entry 0% entry 42%;
-    }
-
-    #homeChampionsSection .hc-step.is-2 {
-      animation-range: entry 6% entry 48%;
-    }
-
-    #homeChampionsSection .hc-step.is-3 {
-      animation-range: entry 12% entry 54%;
-    }
-
-    #homeSaranSection .saran-form {
-      animation: fx-pop-in linear backwards;
-      animation-timeline: view();
-      animation-range: entry 0% entry 38%;
-    }
-
-    /* ------------------------------------------------------------------
-       D. Carousel Coverflow (Momen Laga & MVP): kartu utama di tengah penuh,
-          kartu mengintip di kiri/kanan mengecil (.85) dan meredup (.38).
-       ------------------------------------------------------------------ */
-    @keyframes fx-card-in {
-      from {
-        scale: .85;
-      }
-
-      to {
-        scale: 1;
-      }
-    }
-
-    @keyframes fx-card-out {
-      from {
-        scale: 1;
-      }
-
-      to {
-        scale: .85;
-      }
-    }
-
-    @keyframes fx-dim-in {
-      from {
-        opacity: .38;
-      }
-
-      to {
-        opacity: 1;
-      }
-    }
-
-    @keyframes fx-dim-out {
-      from {
-        opacity: 1;
-      }
-
-      to {
-        opacity: .38;
-      }
-    }
-
-    #momentsCarousel {
-      padding-inline: calc(50% - 140px) !important;
-    }
-
-    @media (max-width: 768px) {
-      #momentsCarousel {
-        padding-inline: calc(50% - min(36vw, 128px)) !important;
-      }
-    }
-
-    #momentsCarousel>.moment-card,
-    #mvpCarouselTrack>* {
+    #momentsCarousel > .moment-card,
+    #mvpCarouselTrack > * {
       view-timeline: --fx-card inline;
       animation: fx-card-in linear backwards, fx-card-out linear forwards;
       animation-timeline: --fx-card, --fx-card;
       animation-range: entry 0% entry 100%, exit 0% exit 100%;
     }
-
-    #momentsCarousel>.moment-card>*,
-    #mvpCarouselTrack>*>* {
+    #momentsCarousel > .moment-card > *,
+    #mvpCarouselTrack > * > * {
       animation: fx-dim-in linear backwards, fx-dim-out linear forwards;
       animation-timeline: --fx-card, --fx-card;
       animation-range: entry 0% entry 100%, exit 0% exit 100%;
     }
 
     /* ------------------------------------------------------------------
-       E. Ornamen bintang 4-ujung berparalaks (aktif lewat <html class="fx-decor">):
-          gradasi putih-emas-biru cerah tanpa blur, melayang & berputar saat scroll.
+       D. OPSIONAL (default mati): ornamen bintang yang melayang pelan
+          berlawanan arah gulir (teknik video: sparkle berparalaks).
+          Aktifkan dengan menambah class "fx-decor" pada <html>.
+          CSS murni (clip-path), tanpa blur, tanpa gambar, hanya 2 elemen.
        ------------------------------------------------------------------ */
     @keyframes fx-drift {
-      from {
-        translate: 0 3.25rem;
-        rotate: -22deg;
-        scale: .86;
-      }
-
-      to {
-        translate: 0 -3.25rem;
-        rotate: 22deg;
-        scale: 1.08;
-      }
+      from { translate: 0 2.5rem;  rotate: -18deg; }
+      to   { translate: 0 -2.5rem; rotate: 18deg; }
     }
-
-    html.fx-decor :is(#homeStatsShowcase, #homeChampionsSection, #homeSaranSection) {
-      position: relative;
-    }
-
-    html.fx-decor :is(#homeStatsShowcase::after,
-      #homeChampionsSection::before,
-      #accMomentsContainer::after,
-      #sponsorsShowcaseBar::after,
-      #homeSaranSection::after) {
+    html.fx-decor :is(#homeStatsShowcase, #sponsorsShowcaseBar)::after {
       content: "";
       position: absolute;
-      width: 2.25rem;
+      top: 14%;
+      width: 2rem;
       aspect-ratio: 1;
-      background: radial-gradient(circle, #ffffff 0%, var(--fx-spark, #fde047) 36%, rgba(56, 189, 248, 0.25) 78%, transparent 100%);
-      clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
-      opacity: .9;
+      background: var(--fx-spark, #f5c542);
+      clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+      opacity: .85;
       pointer-events: none;
-      z-index: 1;
       animation: fx-drift linear both;
       animation-timeline: view();
     }
-
-    html.fx-decor #homeStatsShowcase::after {
-      top: 14%;
-      right: 7%;
-    }
-
-    html.fx-decor #homeChampionsSection::before {
-      top: 12%;
-      left: 7%;
-      width: 1.75rem;
-    }
-
-    html.fx-decor #accMomentsContainer::after {
-      bottom: 10%;
-      right: 5%;
-      width: 1.85rem;
-    }
-
-    html.fx-decor #sponsorsShowcaseBar::after {
-      top: 14%;
-      left: 7%;
-    }
-
-    html.fx-decor #homeSaranSection::after {
-      top: 12%;
-      right: 6%;
-      width: 1.9rem;
-    }
+    html.fx-decor #homeStatsShowcase::after   { right: 9%; }
+    html.fx-decor #sponsorsShowcaseBar::after { left: 9%; }
   }
 }
+
