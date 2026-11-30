@@ -1,0 +1,316 @@
+/* css/motion-principles.css
+ * Penerapan 8 Prinsip Animasi (Easing, Spring, Squash & Stretch, Follow-Through,
+ * Stagger, Floating, Sprite, Motion Trail) berbasis CSS compositor murni.
+ * - Tanpa JavaScript tambahan dan tanpa permintaan jaringan baru (inline SVG sprite).
+ * - Seluruh gerak dibungkus @media (prefers-reduced-motion: no-preference) agar
+ *   keadaan dasar tetap terbaca penuh tanpa animasi bagi pengguna reduced-motion.
+ * - Tidak mengubah geometri layout mobile maupun aturan opacity/transform milik .scroll-reveal.
+ */
+
+:root {
+  /* 1. EASING — kurva deselerasi terkalibrasi (non-linear) */
+  --mp-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --mp-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* 2. SPRING — kurva pegas fisika modern linear() dengan fallback cubic-bezier */
+  --mp-spring: linear(
+    0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%,
+    1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%,
+    1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%,
+    0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1
+  );
+  --mp-stagger: 45ms;
+}
+
+@supports not (animation-timing-function: linear(0, 1)) {
+  :root {
+    --mp-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+
+  /* ==========================================================================
+     1. EASING — transisi deselerasi halus pada navigasi dan tautan interaktif
+     ========================================================================== */
+  .tab-btn,
+  .home-footer-nav-link,
+  .home-footer-icon-link,
+  .cat-pill-btn {
+    transition-timing-function: var(--mp-ease-out);
+  }
+
+  /* ==========================================================================
+     2. SPRING + 3. SQUASH & STRETCH — elastisitas tekan & pantulan pegas
+        Properti transform individual dengan identitas awal (scale: 1; translate: 0px)
+        agar stacking context tidak melonjak saat hover/active.
+     ========================================================================== */
+  .hero-primary-cta,
+  .btn-primary,
+  .hc-cat-btn,
+  .hc-bracket-link-btn,
+  .moment-arrow-btn,
+  .floating-cat-trigger,
+  .saran-submit-btn {
+    scale: 1;
+    translate: 0px 0px;
+    transition:
+      scale 420ms var(--mp-spring),
+      translate 280ms var(--mp-ease-out),
+      background-color 180ms var(--mp-ease-out),
+      border-color 180ms var(--mp-ease-out),
+      color 180ms var(--mp-ease-out);
+  }
+
+  /* Squash horizontal tipis saat ditekan, lalu memantul pegas saat dilepas */
+  .hero-primary-cta:active,
+  .btn-primary:active,
+  .hc-cat-btn:active,
+  .hc-bracket-link-btn:active,
+  .moment-arrow-btn:active,
+  .floating-cat-trigger:active,
+  .saran-submit-btn:active {
+    scale: 1.04 0.92;
+    transition-duration: 90ms;
+    transition-timing-function: var(--mp-ease-out);
+  }
+
+  /* Pantulan pegas halus saat modal aktif terbuka (hanya scale/translate, opacity pakai ease-out) */
+  @keyframes mp-modal-spring-scale {
+    from {
+      scale: 0.94;
+      translate: 0 12px;
+    }
+    to {
+      scale: 1;
+      translate: 0 0;
+    }
+  }
+
+  @keyframes mp-modal-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  .modal-overlay.active .modal-content {
+    animation:
+      mp-modal-spring-scale 440ms var(--mp-spring) both,
+      mp-modal-fade 180ms var(--mp-ease-out) both;
+  }
+
+  /* ==========================================================================
+     4. FOLLOW-THROUGH — gerak susulan elemen anak dengan jeda 45ms + pegas
+     ========================================================================== */
+  .hc-team-btn {
+    translate: 0px 0px;
+    transition: translate 240ms var(--mp-ease-out);
+  }
+
+  .hc-team-btn .hc-logo,
+  .match-card .team-logo-img,
+  .school-card .team-logo-img,
+  .home-footer-icon-link svg {
+    scale: 1;
+    translate: 0px 0px;
+    transition:
+      scale 460ms var(--mp-spring) 45ms,
+      translate 460ms var(--mp-spring) 45ms;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .hc-team-btn:hover {
+      translate: 0 -2px;
+    }
+
+    .hc-team-btn:hover .hc-logo,
+    .hc-team-btn:focus-visible .hc-logo {
+      scale: 1.06;
+      translate: 0 -4px;
+    }
+
+    .match-card:hover .team-logo-img,
+    .school-card:hover .team-logo-img {
+      scale: 1.07;
+      translate: 0 -2px;
+    }
+
+    .home-footer-icon-link:hover svg {
+      scale: 1.12;
+      translate: 2px 0;
+    }
+  }
+
+  /* ==========================================================================
+     5. STAGGER — kemunculan berurutan baris klasemen & slot podium
+        Menggunakan sibling-index() di dalam @supports literal time + fallback :nth-child()
+     ========================================================================== */
+  @keyframes mp-stagger-rise {
+    from {
+      opacity: 0;
+      translate: 0 10px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+
+  #homeChampionsContainer .hc-podium > .hc-step .hc-team,
+  #groupsStandingsContainer .standings-table tbody tr {
+    animation: mp-stagger-rise 320ms var(--mp-ease-out) both;
+  }
+
+  @supports (animation-delay: calc(sibling-index() * 0.1s)) {
+    #homeChampionsContainer .hc-podium > .hc-step {
+      --mp-idx: sibling-index();
+    }
+
+    #homeChampionsContainer .hc-podium > .hc-step .hc-team {
+      animation-delay: calc((var(--mp-idx, 1) - 1) * 65ms);
+    }
+
+    #groupsStandingsContainer .standings-table tbody tr {
+      animation-delay: calc(min(sibling-index(), 7) * var(--mp-stagger));
+    }
+  }
+
+  @supports not (animation-delay: calc(sibling-index() * 0.1s)) {
+    #homeChampionsContainer .hc-podium > .hc-step:nth-child(1) .hc-team { animation-delay: 0ms; }
+    #homeChampionsContainer .hc-podium > .hc-step:nth-child(2) .hc-team { animation-delay: 65ms; }
+    #homeChampionsContainer .hc-podium > .hc-step:nth-child(3) .hc-team { animation-delay: 130ms; }
+
+    #groupsStandingsContainer .standings-table tbody tr:nth-child(1) { animation-delay: 45ms; }
+    #groupsStandingsContainer .standings-table tbody tr:nth-child(2) { animation-delay: 90ms; }
+    #groupsStandingsContainer .standings-table tbody tr:nth-child(3) { animation-delay: 135ms; }
+    #groupsStandingsContainer .standings-table tbody tr:nth-child(4) { animation-delay: 180ms; }
+    #groupsStandingsContainer .standings-table tbody tr:nth-child(5) { animation-delay: 225ms; }
+    #groupsStandingsContainer .standings-table tbody tr:nth-child(6) { animation-delay: 270ms; }
+    #groupsStandingsContainer .standings-table tbody tr:nth-child(n + 7) { animation-delay: 315ms; }
+  }
+
+  /* ==========================================================================
+     6. FLOATING — melayang halus beramplitudo kecil (hanya 2 fokus utama)
+        Pakai properti individual `translate` agar tidak bentrok dengan `scale` hover.
+     ========================================================================== */
+  @keyframes mp-float-gentle {
+    0%, 100% { translate: 0 0; }
+    50% { translate: 0 -5px; }
+  }
+
+  #homeHeroFullscreen .hero-emblem-badge {
+    animation: mp-float-gentle 4.6s var(--mp-ease-in-out) infinite !important;
+  }
+
+  #homeChampionsContainer .hc-step.is-1 .hc-logo {
+    animation: mp-float-gentle 4s var(--mp-ease-in-out) infinite;
+  }
+
+  /* ==========================================================================
+     7. SPRITE — animasi frame-by-frame steps(6) bola futsal 6 frame (SVG inline)
+        Nol permintaan jaringan baru, 100% sesuai CSP img-src data:.
+     ========================================================================== */
+  @keyframes mp-ball-sprite {
+    from { background-position: 0 0; }
+    to { background-position: -84px 0; }
+  }
+
+  #homeStatsShowcase .slide-kicker-dot {
+    width: 14px !important;
+    height: 14px !important;
+    border-radius: 0 !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    background-repeat: no-repeat !important;
+    background-size: 84px 14px !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='14' viewBox='0 0 84 14'%3E%3Cg stroke='%23d99b26' stroke-width='1.1' fill='none'%3E%3Ccircle cx='7' cy='7' r='5.6'/%3E%3Cpolygon points='7,4.2 9.4,5.9 8.5,8.7 5.5,8.7 4.6,5.9' fill='%23d99b26'/%3E%3Ccircle cx='21' cy='7' r='5.6'/%3E%3Cpolygon points='22.2,4.3 24.1,6.6 22.8,9.1 19.9,8.7 19.3,5.8' fill='%23d99b26'/%3E%3Ccircle cx='35' cy='7' r='5.6'/%3E%3Cpolygon points='37,5.2 37.9,7.9 35.8,9.6 33.4,8.2 34.1,5.4' fill='%23d99b26'/%3E%3Ccircle cx='49' cy='7' r='5.6'/%3E%3Cpolygon points='49,9.8 46.6,8.1 47.5,5.3 50.5,5.3 51.4,8.1' fill='%23d99b26'/%3E%3Ccircle cx='63' cy='7' r='5.6'/%3E%3Cpolygon points='61.8,9.7 59.9,7.4 61.2,4.9 64.1,5.3 64.7,8.2' fill='%23d99b26'/%3E%3Ccircle cx='77' cy='7' r='5.6'/%3E%3Cpolygon points='75,8.8 74.1,6.1 76.2,4.4 78.6,5.8 77.9,8.6' fill='%23d99b26'/%3E%3C/g%3E%3C/svg%3E") !important;
+    animation: mp-ball-sprite 0.84s steps(6) infinite !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* ==========================================================================
+     8. MOTION TRAIL — jejak kecepatan (speed-streak) di tombol aksi & ekor komet
+        pada bilah progres gulir, murni compositor (transform + opacity).
+     ========================================================================== */
+  #scrollProgressBar {
+    background: linear-gradient(
+      90deg,
+      rgba(217, 155, 38, 0.14) 0%,
+      rgba(217, 155, 38, 0.65) 72%,
+      #f3f5f8 100%
+    ) !important;
+  }
+
+  .hero-primary-cta,
+  .hc-bracket-link-btn,
+  .saran-submit-btn {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-primary-cta::after,
+  .hc-bracket-link-btn::after,
+  .saran-submit-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 42%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.34) 50%,
+      transparent 100%
+    );
+    transform: translateX(-160%) skewX(-22deg);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  @keyframes mp-speed-trail {
+    0% {
+      transform: translateX(-160%) skewX(-22deg);
+      opacity: 0;
+    }
+    25% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateX(320%) skewX(-22deg);
+      opacity: 0;
+    }
+  }
+
+  .hero-primary-cta:hover::after,
+  .hero-primary-cta:focus-visible::after,
+  .hc-bracket-link-btn:hover::after,
+  .hc-bracket-link-btn:focus-visible::after,
+  .saran-submit-btn:hover::after,
+  .saran-submit-btn:focus-visible::after {
+    animation: mp-speed-trail 520ms var(--mp-ease-out) 1;
+  }
+
+  /* Jejak gema arah pada titik navigasi slide aktif di desktop */
+  @keyframes mp-dot-trail {
+    0% {
+      scale: 0.9;
+      opacity: 0.7;
+    }
+    100% {
+      scale: 2.1;
+      opacity: 0;
+    }
+  }
+
+  .slide-nav-dot.active {
+    position: relative;
+  }
+
+  .slide-nav-dot.active::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    border: 1.5px solid #d99b26;
+    pointer-events: none;
+    animation: mp-dot-trail 560ms var(--mp-ease-out) 1 forwards;
+  }
+}
