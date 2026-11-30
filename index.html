@@ -5,14 +5,14 @@
   <base href="/">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#060a17">
+  <meta name="theme-color" content="#0B0E14">
   <meta name="description"
     content="Portal Resmi Pemantauan Pertandingan, Skor Langsung, Klasemen, Bagan Gugur, dan Disiplin Kartu ACC Al-Fayyadh Champions Cup 2026 - Ma'had Tahfizhul Qur'an Al Fayyadh.">
   <title>ACC 2026 • Ma'had Tahfizhul Qur'an Al Fayyadh</title>
 
   <!-- Preload Critical Stylesheets & Hero Emblem for Instant LCP -->
   <link rel="preload" as="style" href="/css/styles.css?v=20261129_v89">
-  <link rel="preload" as="style" href="/css/acc-midnight-theme.css?v=20261130_v118">
+  <link rel="preload" as="style" href="/css/acc-midnight-theme.css?v=20261130_v119">
   <link rel="preload" as="image" href="/assets/acc_logo.webp" type="image/webp" fetchpriority="high">
 
   <!-- Preconnect Candidates for Lightning LCP -->
@@ -22,13 +22,13 @@
 
   <!-- Google Fonts Optimized Loading -->
   <link rel="preload" as="style"
-    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Outfit:wght@600;700;800;900&display=swap">
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap">
   <link rel="stylesheet"
-    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Outfit:wght@600;700;800;900&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap"
     media="print" onload="this.media='all'">
   <noscript>
     <link rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Outfit:wght@600;700;800;900&display=swap">
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap">
   </noscript>
 
   <!-- PWA Manifest & Favicon (Deferred after Critical CSS/Fonts to Eliminate Critical Path Latency) -->
@@ -365,23 +365,13 @@
 
   <!-- Core Stylesheets (Loaded Synchronously for 100% Smooth, Glitch-Free Rendering) -->
   <link rel="stylesheet" href="/css/styles.css?v=20261129_v89">
-  <link rel="stylesheet" href="/css/acc-midnight-theme.css?v=20261130_v118">
+  <link rel="stylesheet" href="/css/acc-midnight-theme.css?v=20261130_v119">
   <link rel="stylesheet" href="/css/home-scroll-fx.css?v=20261130_v1">
 </head>
 
 <body class="snap-scroll-active">
   <!-- SCROLL PROGRESS INDICATOR (GPU COMPOSITED) -->
   <div id="scrollProgressBar" aria-hidden="true"></div>
-
-  <!-- AMBIENT MESH / STADIUM NIGHT AURA & ORBITAL RINGS (RECURSION-INSPIRED ACC PALETTE) -->
-  <div class="ambient-mesh-bg" aria-hidden="true">
-    <div class="ambient-orb ambient-orb-blue"></div>
-    <div class="ambient-orb ambient-orb-gold"></div>
-    <div class="ambient-orb ambient-orb-crimson"></div>
-    <div class="ambient-orbit-ring ring-1"></div>
-    <div class="ambient-orbit-ring ring-2"></div>
-    <div class="ambient-grid-overlay"></div>
-  </div>
 
   <!-- FLOATING GLASS STICKY NAVBAR -->
   <header class="header">
@@ -505,7 +495,7 @@
           aria-label="Slide 6: Official Sponsors"></button>
       </nav>
 
-      <!-- SLIDE 1: BORDERLESS FUTURISTIC HERO SECTION (POWERPOINT FULLPAGE SLIDE) -->
+      <!-- SLIDE 1: NIGHT ARENA EDITORIAL HERO SECTION -->
       <div class="hero-card home-slide-section" id="homeHeroFullscreen">
         <div class="hero-identity-stack">
           <div class="hero-emblem-wrap">
@@ -513,14 +503,20 @@
               fetchpriority="high" decoding="async">
           </div>
           <div class="hero-details">
+            <p class="hero-edition-label">Edisi 2026 • Ma'had Tahfizhul Qur'an Al Fayyadh</p>
             <h1 class="hero-title" id="heroTitle">Al-Fayyadh Champions Cup 2026</h1>
             <p id="heroSub">
               Turnamen Futsal Antar-Sekolah &amp; Pesantren se-Sulawesi Selatan
             </p>
             <div class="hero-meta">
               <span id="heroVenue">GOR Futsal Ma'had Al-Fayyadh Maros</span>
-              <span class="hero-meta-dot">•</span>
+              <span class="hero-meta-dot" aria-hidden="true">•</span>
               <span id="heroDates">22 - 29 November 2026</span>
+            </div>
+            <div class="hero-cta-row">
+              <button type="button" class="hero-primary-cta" onclick="app.switchTab('matches')">
+                Lihat Jadwal Pertandingan
+              </button>
             </div>
           </div>
         </div>
