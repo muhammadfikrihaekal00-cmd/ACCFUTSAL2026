@@ -26,3 +26,6 @@ scratch/
 threat-model/
 *.skill
 INSTRUKSI-PERBAIKAN-KEAMANAN.md
+
+# Local agent skills
+.agents/

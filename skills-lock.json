@@ -1,0 +1,110 @@
+{
+  "version": 2,
+  "skills": {
+    "accessibility": {
+      "source": "addyosmani/web-quality-skills",
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "sourceType": "github",
+      "skillPath": "skills/accessibility/SKILL.md",
+      "computedHash": "c668809f5df57feb87cc06f1bc37fb340d1d92e26bacb6edbeab9258d22e76a5"
+    },
+    "best-practices": {
+      "source": "addyosmani/web-quality-skills",
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "sourceType": "github",
+      "skillPath": "skills/best-practices/SKILL.md",
+      "computedHash": "071ad7608cf92ad980330a6b1646f6bc568f5651d615e4c4a9fde225ceb9360c"
+    },
+    "core-web-vitals": {
+      "source": "addyosmani/web-quality-skills",
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "sourceType": "github",
+      "skillPath": "skills/core-web-vitals/SKILL.md",
+      "computedHash": "de50c203aa9dafa8dee9dd8c06782e3fc610704b83c1c408e4c5ee2337c4cd2a"
+    },
+    "deep-research": {
+      "source": "google-gemini/demolab",
+      "commit": "6a5e364114af46a31afd64f833a41e3d83271da6",
+      "sourceType": "github",
+      "skillPath": "skills/deep-research/SKILL.md",
+      "computedHash": "abead82a09a66d1cf6c15dd7a3b522307a7c6c9681510330a981522d8ed9fac1"
+    },
+    "design-md": {
+      "source": "google-labs-code/stitch-skills",
+      "commit": "38ab6f9f2f0c46714256a1001a130765eb7ef3da",
+      "sourceType": "github",
+      "skillPath": "plugins/stitch-utilities/skills/design-md/SKILL.md",
+      "computedHash": "a214568e811ed7f27a572e0079bf71b9b455637aec6fd817a942cc4aa33d6ffa"
+    },
+    "enhance-prompt": {
+      "source": "google-labs-code/stitch-skills",
+      "commit": "38ab6f9f2f0c46714256a1001a130765eb7ef3da",
+      "sourceType": "github",
+      "skillPath": "plugins/stitch-utilities/skills/enhance-prompt/SKILL.md",
+      "computedHash": "db82ccce387dbe18310325d77e66d72f2d64948838dfb456103d558c58c62dbb"
+    },
+    "gemini-frontend-design": {
+      "source": "google-gemini/demolab",
+      "commit": "6a5e364114af46a31afd64f833a41e3d83271da6",
+      "sourceType": "github",
+      "skillPath": "skills/gemini-frontend-design/SKILL.md",
+      "computedHash": "9a0cfd9094b4e4c762c4a218b0da34178453004bbf350baef81f3f31800dfd36"
+    },
+    "git-commit-formatter": {
+      "source": "rominirani/antigravity-skills",
+      "commit": "731acca5d1aa8b0855549e1cb53bc3f84aa05e0d",
+      "sourceType": "github",
+      "skillPath": "skills_tutorial/git-commit-formatter/SKILL.md",
+      "computedHash": "d9f93278541122e81b13030bee83d4551937d9ddd592c9116932fb8859bccb56"
+    },
+    "git-workflow": {
+      "source": "google-gemini/gemini-managed-agents-templates",
+      "commit": "3cbcc8d051563d6ea5e3ba4da6c6138eb76be290",
+      "sourceType": "github",
+      "skillPath": "repo-maintainer/skills/git-workflow/SKILL.md",
+      "computedHash": "3b7ea584007c738aad921913a35a03ce3dc508db7052319727585bd3dc49f0a5"
+    },
+    "modern-web-guidance": {
+      "source": "GoogleChrome/modern-web-guidance",
+      "commit": "2b4aa13a72dd47cd135b06ce5abfccd92e19b24f",
+      "sourceType": "github",
+      "skillPath": "skills/modern-web-guidance/SKILL.md",
+      "computedHash": "1a97aea5d1c5abbf1b7b022ae7a2833a014627f741ba3cbd8cb6249a3ab359db"
+    },
+    "performance": {
+      "source": "addyosmani/web-quality-skills",
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "sourceType": "github",
+      "skillPath": "skills/performance/SKILL.md",
+      "computedHash": "06902ebc4a8b91bfb8d1a99a03f186f0535b03d1a776ef751206104ef9b86c4c"
+    },
+    "pull-request-reviewer": {
+      "source": "glaforge/antigravity-pr-reviewer",
+      "commit": "167b55d920c6f41ec84b107386b82d1e3ff5f446",
+      "sourceType": "github",
+      "skillPath": "skills/pull-request-reviewer/SKILL.md",
+      "computedHash": "d3dca05dd33a553006b4ee3472f2b6b4544e6ef20045ec55da483829af297cbc"
+    },
+    "seo": {
+      "source": "addyosmani/web-quality-skills",
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "sourceType": "github",
+      "skillPath": "skills/seo/SKILL.md",
+      "computedHash": "fa30e94756c5c40663f4527e8220a985393abbe3a6256e43d02589948027467e"
+    },
+    "taste-design": {
+      "source": "google-labs-code/stitch-skills",
+      "commit": "38ab6f9f2f0c46714256a1001a130765eb7ef3da",
+      "sourceType": "github",
+      "skillPath": "plugins/stitch-utilities/skills/taste-design/SKILL.md",
+      "computedHash": "d101901322826f194c39909ebd8e6e1826ef454f0cbcd434578f03f32c71e5dd"
+    },
+    "web-quality-audit": {
+      "source": "addyosmani/web-quality-skills",
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "sourceType": "github",
+      "skillPath": "skills/web-quality-audit/SKILL.md",
+      "computedHash": "fed16ecc3591b557381b15f4c1659b5536f064cecea851799c2dad4668b325b4"
+    }
+  }
+}
